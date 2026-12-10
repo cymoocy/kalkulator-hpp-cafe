@@ -4,6 +4,7 @@ const APP_STORAGE_KEY = "kalkulator-hpp-cafe-v2";
 const exampleState = {
   id: "menu-kopi-susu",
   menuName: "Kopi Susu",
+  sellingPrice: 18000,
   targetMargin: 60,
   fixedDailyCost: 300000,
   portionsPerDay: 50,
@@ -414,7 +415,7 @@ function numberValue(value) {
 }
 
 
-const MONEY_FIELD_KEYS = new Set(["fixedDailyCost", "competitorLow", "competitorAvg", "competitorHigh"]);
+const MONEY_FIELD_KEYS = new Set(["sellingPrice", "fixedDailyCost", "competitorLow", "competitorAvg", "competitorHigh"]);
 
 function parseMoneyValue(value) {
   if (typeof value === "number") return numberValue(value);
@@ -648,8 +649,8 @@ function uid(prefix = "id") {
 function normalizeMenu(menu) {
   const normalized = { ...structuredClone(exampleState), ...menu };
   normalized.id = normalized.id || uid("menu");
+  normalized.sellingPrice = Math.max(0, numberValue(normalized.sellingPrice));
   // Bidang lama yang sudah dihapus dari UI: jangan sampai ikut menghitung/sync.
-  normalized.sellingPrice = 0;
   normalized.otherCost = 0;
   normalized.wastePercent = 0;
   normalized.competitorLow = numberValue(normalized.competitorLow);
@@ -677,6 +678,7 @@ function emptyMenuState() {
   return {
     id: uid("menu"),
     menuName: "",
+    sellingPrice: 0,
     targetMargin: 60,
     fixedDailyCost: 0,
     portionsPerDay: 0,
@@ -809,6 +811,7 @@ function applyMasterToIngredients(master) {
 
 const fields = {
   menuName: document.querySelector("#menuName"),
+  sellingPrice: document.querySelector("#sellingPrice"),
   targetMargin: document.querySelector("#targetMargin"),
   fixedDailyCost: document.querySelector("#fixedDailyCost"),
   portionsPerDay: document.querySelector("#portionsPerDay"),
@@ -928,7 +931,7 @@ function renderMenuTabs() {
     const result = computeMenu(menu);
     return `<button type="button" class="menu-tab ${menu.id === state.id ? "active" : ""}" data-menu-id="${menu.id}">
       <span>${escapeHtml(menu.menuName || "Menu tanpa nama")}</span>
-      <small>HPP ${rupiah.format(result.hpp)}</small>
+      <small>HPP ${rupiah.format(result.hpp)}${numberValue(menu.sellingPrice) > 0 ? ` · Jual ${rupiah.format(menu.sellingPrice)}` : ""}</small>
     </button>`;
   }).join("");
 }
@@ -1032,6 +1035,13 @@ function calculate() {
   setText("#resultMenuName", state.menuName || "menu");
   setText("#hppResult", rupiah.format(result.hpp));
   setText("#ingredientSubtotal", rupiah.format(result.ingredientSubtotal));
+  const sellingPrice = Math.max(0, numberValue(state.sellingPrice));
+  const margin = sellingPrice - result.hpp;
+  const marginPercent = sellingPrice > 0 ? margin / sellingPrice * 100 : 0;
+  document.querySelector("#sellingPriceRow").hidden = sellingPrice <= 0;
+  document.querySelector("#marginRow").hidden = sellingPrice <= 0;
+  setText("#sellingPriceResult", rupiah.format(sellingPrice));
+  setText("#marginResult", `${rupiah.format(margin)} (${marginPercent.toFixed(1).replace(".", ",")}%)`);
   setText("#targetMarginResult", `${numberValue(state.targetMargin)}%`);
   const status = document.querySelector("#marginStatus");
   status.className = "status";
@@ -1051,7 +1061,7 @@ function calculate() {
 function syncFields() {
   Object.entries(fields).forEach(([key, input]) => {
     if (MONEY_FIELD_KEYS.has(key)) {
-      input.value = key.startsWith("competitor") && !numberValue(state[key]) ? "" : formatMoneyValue(state[key]);
+      input.value = (key === "sellingPrice" || key.startsWith("competitor")) && !numberValue(state[key]) ? "" : formatMoneyValue(state[key]);
     } else {
       input.value = state[key];
     }
@@ -1237,6 +1247,7 @@ document.querySelector("#newMenuButton").addEventListener("click", () => {
   const menu = normalizeMenu({
     id: uid("menu"),
     menuName: "Menu baru",
+    sellingPrice: 0,
     targetMargin: 60,
     fixedDailyCost: state.fixedDailyCost,
     portionsPerDay: state.portionsPerDay,
@@ -1480,7 +1491,7 @@ function buildSyncPayload() {
   const menus = appState.menus.map((menu) => {
     return {
       name: menu.menuName,
-      sellingPrice: null, // null = pertahankan Current Selling Price di tab HPP
+      sellingPrice: numberValue(menu.sellingPrice) > 0 ? numberValue(menu.sellingPrice) : null, // kosong/0 = pertahankan Current Selling Price di tab HPP
       portionYield: 1,
       foodCostPercent: Math.min(95, Math.max(1, 100 - numberValue(menu.targetMargin ?? 60))),
       ingredients: menu.ingredients.map((ingredient) => {

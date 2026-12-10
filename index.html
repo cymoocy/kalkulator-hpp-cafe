@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kalkulator HPP Cafe</title>
-  <link rel="stylesheet" href="style.css?v=sederhana-20261210">
+  <link rel="stylesheet" href="style.css?v=harga-jual-20261210">
 </head>
 <body>
   <header class="hero">
@@ -36,7 +36,7 @@
     <div>
       <p class="eyebrow">Google Sheets</p>
       <h2>Sinkron ke Template Closing Cafe Harian</h2>
-      <p>Master bahan masuk ke tab Master_Bahan, resep ke Resep_Detail, dan menu/HPP ke Menu_HPP. Harga jual yang sudah ada di spreadsheet tidak ditimpa. URL dan token sinkron hanya tersimpan di browser ini.</p>
+      <p>Master bahan masuk ke tab Master_Bahan dan tabel Modal Bahan Baku tiap menu masuk ke tab HPP. Harga jual yang diisi di kalkulator menjadi Current Selling Price; kalau kosong, harga jual yang sudah ada di spreadsheet tidak ditimpa. URL dan token sinkron hanya tersimpan di browser ini.</p>
     </div>
     <div class="sync-grid">
       <label>URL Web App Apps Script
@@ -62,6 +62,10 @@
         </label>
         <label>Target margin (%)
           <input id="targetMargin" type="number" min="0" max="95" step="1">
+        </label>
+        <label>Harga jual per porsi (Rp)
+          <input id="sellingPrice" class="money-input" type="text" inputmode="decimal" autocomplete="off" placeholder="Contoh: 13.000">
+          <small>Ikut tersinkron jadi Current Selling Price. Kosongkan kalau belum mau mengubah harga di spreadsheet.</small>
         </label>
       </div>
 
@@ -117,6 +121,8 @@
       </div>
       <dl>
         <div><dt>Subtotal bahan</dt><dd id="ingredientSubtotal">Rp0</dd></div>
+        <div id="sellingPriceRow" hidden><dt>Harga jual</dt><dd id="sellingPriceResult">Rp0</dd></div>
+        <div id="marginRow" hidden><dt>Margin</dt><dd id="marginResult">Rp0 (0%)</dd></div>
         <div><dt>Target margin</dt><dd id="targetMarginResult">60%</dd></div>
       </dl>
       <p id="marginStatus" class="status"></p>
@@ -195,6 +201,6 @@
     <p id="syncStatusBottom" class="recipe-status">Belum sinkron di browser ini.</p>
   </section>
 
-  <script src="script.js?v=sederhana-20261210"></script>
+  <script src="script.js?v=harga-jual-20261210"></script>
 </body>
 </html>
