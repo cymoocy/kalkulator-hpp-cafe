@@ -65,7 +65,7 @@ Budomari adalah persentase bahan yang benar-benar terpakai setelah dibersihkan, 
 5. Copy URL `/exec` dan token yang sama ke bagian Google Sheets di kalkulator.
 6. Klik **Sinkron ke Google Sheets**.
 
-Sinkronisasi mengisi `Master_Bahan`, `Resep_Detail`, dan `Menu_HPP` dengan cara upsert. Kalkulator mengirim `sellingPrice: null`, dan Apps Script mempertahankan harga jual yang sudah ada di `Menu_HPP` (menu baru mulai dari 0), jadi harga jual di spreadsheet tidak ditimpa 0. Perilaku ini perlu Apps Script versi terbaru dari `google-apps-script.gs` ter-deploy: menu dengan nama sama diperbarui, menu baru ditambahkan, dan menu lama yang tidak dikirim dari kalkulator tetap dipertahankan. Stok minimum, supplier, dan catatan master bahan yang sudah ada dipertahankan berdasarkan nama bahan. Baris contoh `CONTOH - ...` diganti data kalkulator.
+Sinkronisasi mengisi `Master_Bahan` dan tab gabungan `HPP` dengan cara upsert. Tab `HPP` berisi satu tabel Modal Bahan Baku per menu (bahan, quantity, unit, harga kemasan, budomari, harga aktual kemasan, isi kemasan, biaya dengan/tanpa budomari, total, recipe portion yield, portion cost, theoretical food cost %, theoretical selling price, dan current selling price), plus ringkasan menu untuk lookup Penjualan. Kalkulator mengirim `sellingPrice: null`, dan Apps Script mempertahankan Current Selling Price yang sudah ada di tab `HPP` (menu baru mulai dari 0). Menu nama sama diperbarui, menu baru ditambahkan di bawah, menu lama yang tidak dikirim tetap dipertahankan. Stok minimum, supplier, dan catatan master bahan dipertahankan berdasarkan nama bahan.
 
 
 ## Satuan dan isi kemasan

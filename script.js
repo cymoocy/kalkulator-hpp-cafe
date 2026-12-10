@@ -1480,12 +1480,23 @@ function buildSyncPayload() {
   const menus = appState.menus.map((menu) => {
     return {
       name: menu.menuName,
-      sellingPrice: null, // null = pertahankan harga jual yang sudah ada di spreadsheet
-      ingredients: menu.ingredients.map((ingredient) => ({
-        name: ingredient.name,
-        used: quantityValue(ingredient.used),
-        unit: normalizeBaseUnit(ingredient.unit)
-      }))
+      sellingPrice: null, // null = pertahankan Current Selling Price di tab HPP
+      portionYield: 1,
+      foodCostPercent: Math.min(95, Math.max(1, 100 - numberValue(menu.targetMargin ?? 60))),
+      ingredients: menu.ingredients.map((ingredient) => {
+        const master = appState.masterIngredients.find((item) => item.id === ingredient.masterId)
+          || appState.masterIngredients.find((item) => normalizeMenuName(item.name) === normalizeMenuName(ingredient.name))
+          || ingredient;
+        const pack = packBaseSize(master);
+        return {
+          name: ingredient.name,
+          used: quantityValue(ingredient.used),
+          unit: normalizeBaseUnit(ingredient.unit),
+          packPrice: numberValue(master.packPrice),
+          packSize: pack.compatible ? pack.size : 0,
+          budomari: master.useBudomari ? Math.min(numberValue(master.budomari ?? 100), 100) / 100 : 1
+        };
+      })
     };
   });
   return { action: "sync", token: syncTokenInput.value.trim(), masterIngredients: masters, menus };
