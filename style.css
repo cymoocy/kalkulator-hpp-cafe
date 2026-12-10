@@ -519,3 +519,6 @@ input.pack-price-input::-webkit-inner-spin-button {
   }
   td input.pack-price-input { min-width: 160px; }
 }
+
+input.money-input { text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
+input.money-input::-webkit-outer-spin-button, input.money-input::-webkit-inner-spin-button { -webkit-appearance: none; appearance: none; margin: 0; }

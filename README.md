@@ -8,7 +8,7 @@ Website sederhana untuk menghitung Harga Pokok Penjualan (HPP) menu cafe per por
 - Tambah dan hapus bahan per menu lewat tombol **Hapus** di kanan tiap baris Bahan per porsi (menghapus dari menu aktif saja, Master bahan tetap aman)
 - Isi bahan dan bumbu otomatis mengikuti nama menu cafe yang diketik, termasuk menu gabungan seperti Ayam Bakar Madu atau Nasi Udang Saus Padang; harga kemasan tetap diisi manual sesuai harga pasar
 - Hitung biaya bahan dari isi dan harga kemasan
-- Kolom **Harga kemasan** di Bahan per porsi dan Master bahan dibuat lebar tanpa spinner panah atas/bawah, jadi angka rupiah besar lebih mudah diketik
+- Kolom **Harga kemasan** di Bahan per porsi dan Master bahan dibuat lebar tanpa spinner panah atas/bawah. Input harga (termasuk Harga jual, Biaya lain, Biaya tetap, dan harga kompetitor) memakai format rupiah Indonesia dengan titik pemisah ribuan dan koma desimal, misalnya `180.000` dan `12.500,50`; kursor tidak lompat saat mengetik karena baris yang sedang diedit tidak dirender ulang
 - Mode Budomari atau Non-budomari per bahan; Non-budomari adalah default untuk bahan yang seluruhnya terpakai
 - Cadangan waste dan biaya lain per porsi
 - Margin rupiah dan persen

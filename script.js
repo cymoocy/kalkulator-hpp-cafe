@@ -417,6 +417,65 @@ function numberValue(value) {
   return Number.isFinite(number) && number > 0 ? number : 0;
 }
 
+
+const MONEY_FIELD_KEYS = new Set(["sellingPrice", "otherCost", "fixedDailyCost", "competitorLow", "competitorAvg", "competitorHigh"]);
+
+function parseMoneyValue(value) {
+  if (typeof value === "number") return numberValue(value);
+  let text = String(value ?? "").trim().replace(/rp/gi, "").replace(/\s+/g, "");
+  if (!text) return 0;
+  text = text.replace(/[^0-9.,-]/g, "");
+  if (!text || text === "-" || text === "," || text === ".") return 0;
+  let normalized;
+  if (text.includes(",")) {
+    const [integerPart, ...decimalParts] = text.split(",");
+    const integerDigits = integerPart.replace(/\D/g, "") || "0";
+    const decimalDigits = decimalParts.join("").replace(/\D/g, "").slice(0, 2);
+    normalized = decimalDigits ? `${integerDigits}.${decimalDigits}` : integerDigits;
+  } else if (text.includes(".")) {
+    // Format Indonesia: titik selalu pemisah ribuan, koma untuk desimal.
+    normalized = text.replace(/\D/g, "");
+  } else {
+    normalized = text.replace(/\D/g, "");
+  }
+  return numberValue(normalized);
+}
+
+function formatMoneyValue(value) {
+  return new Intl.NumberFormat("id-ID", { minimumFractionDigits: 0, maximumFractionDigits: 2 }).format(parseMoneyValue(value));
+}
+
+function formatMoneyText(text) {
+  const raw = String(text ?? "").replace(/rp/gi, "").replace(/\s+/g, "");
+  if (!raw) return "";
+  if (raw.includes(",")) {
+    const [integerPart, ...decimalParts] = raw.split(",");
+    const integerDigits = (integerPart.replace(/\D/g, "") || "0").replace(/^0+(?=\d)/, "");
+    const grouped = new Intl.NumberFormat("id-ID", { maximumFractionDigits: 0 }).format(Number(integerDigits));
+    const decimalDigits = decimalParts.join("").replace(/\D/g, "").slice(0, 2);
+    return `${grouped},${decimalDigits}`;
+  }
+  return formatMoneyValue(parseMoneyValue(raw));
+}
+
+function formatMoneyInput(input) {
+  const oldValue = input.value;
+  const caret = input.selectionStart ?? oldValue.length;
+  const significantBeforeCaret = (oldValue.slice(0, caret).match(/[0-9,]/g) || []).length;
+  const formatted = formatMoneyText(oldValue);
+  if (formatted === oldValue) return parseMoneyValue(formatted);
+  input.value = formatted;
+  let seen = 0;
+  let position = formatted.length;
+  for (let index = 0; index < formatted.length; index += 1) {
+    if (/[0-9,]/.test(formatted[index])) seen += 1;
+    if (seen >= significantBeforeCaret) { position = index + 1; break; }
+  }
+  if (significantBeforeCaret === 0) position = 0;
+  try { input.setSelectionRange(position, position); } catch { /* input type may not support selection */ }
+  return parseMoneyValue(formatted);
+}
+
 const FRACTION_WORDS = {
   "setengah": 1 / 2,
   "seperdua": 1 / 2,
@@ -705,7 +764,7 @@ function renderIngredients() {
       <td><input data-index="${index}" data-key="used" type="text" inputmode="text" autocomplete="off" spellcheck="false" class="${ingredient.usedInvalid ? "invalid-input" : ""}" aria-invalid="${ingredient.usedInvalid ? "true" : "false"}" title="Bisa ditulis 1/2, 1/4, 1/3, 1 1/2, setengah, seperempat, atau sepertiga." placeholder="1/2" value="${escapeHtml(quantityDisplay(ingredient))}"></td>
       <td><input data-index="${index}" data-key="unit" type="text" value="${escapeHtml(ingredient.unit)}"></td>
       <td><input data-index="${index}" data-key="packSize" type="number" min="0" step="any" value="${ingredient.packSize}"></td>
-      <td class="pack-price-column"><input class="pack-price-input" data-index="${index}" data-key="packPrice" type="number" inputmode="numeric" min="0" step="100" value="${ingredient.packPrice}" aria-label="Harga kemasan ${escapeHtml(ingredient.name)}"></td>
+      <td class="pack-price-column"><input class="pack-price-input money-input" data-index="${index}" data-key="packPrice" type="text" inputmode="decimal" autocomplete="off" value="${formatMoneyValue(ingredient.packPrice)}" aria-label="Harga kemasan ${escapeHtml(ingredient.name)}"></td>
       <td>
         <select data-index="${index}" data-key="mode" aria-label="Mode budomari ${escapeHtml(ingredient.name)}">
           <option value="non-budomari" ${ingredient.useBudomari ? "" : "selected"}>Non-budomari</option>
@@ -761,7 +820,7 @@ function renderMaster() {
       <td><input data-master-index="${index}" data-master-key="name" type="text" value="${escapeHtml(master.name)}"></td>
       <td><input data-master-index="${index}" data-master-key="unit" type="text" value="${escapeHtml(master.unit)}"></td>
       <td><input data-master-index="${index}" data-master-key="packSize" type="number" min="0" step="any" value="${master.packSize}"></td>
-      <td class="pack-price-column"><input class="pack-price-input" data-master-index="${index}" data-master-key="packPrice" type="number" inputmode="numeric" min="0" step="100" value="${master.packPrice}" aria-label="Harga kemasan master ${escapeHtml(master.name)}"></td>
+      <td class="pack-price-column"><input class="pack-price-input money-input" data-master-index="${index}" data-master-key="packPrice" type="text" inputmode="decimal" autocomplete="off" value="${formatMoneyValue(master.packPrice)}" aria-label="Harga kemasan master ${escapeHtml(master.name)}"></td>
       <td>
         <select data-master-index="${index}" data-master-key="mode">
           <option value="non-budomari" ${master.useBudomari ? "" : "selected"}>Non-budomari</option>
@@ -856,7 +915,14 @@ function evaluateSellingPrice(menu, result) {
 function renderPricing(result) {
   const warning = document.querySelector("#pricingWarning");
   const verdict = document.querySelector("#priceVerdict");
-  const container = document.querySelector("#pricingOptions");
+  const container = Object.entries(fields).forEach(([key, input]) => {
+  if (!MONEY_FIELD_KEYS.has(key)) return;
+  input.addEventListener("blur", () => {
+    input.value = key.startsWith("competitor") && !numberValue(state[key]) ? "" : formatMoneyValue(state[key]);
+  });
+});
+
+document.querySelector("#pricingOptions");
   if (!warning || !verdict || !container) return;
 
   if (!result.hpp) {
@@ -927,13 +993,19 @@ function calculate() {
 
 function syncFields() {
   Object.entries(fields).forEach(([key, input]) => {
-    input.value = state[key];
+    if (MONEY_FIELD_KEYS.has(key)) {
+      input.value = key.startsWith("competitor") && !numberValue(state[key]) ? "" : formatMoneyValue(state[key]);
+    } else {
+      input.value = state[key];
+    }
   });
 }
 
 Object.entries(fields).forEach(([key, input]) => {
   input.addEventListener("input", () => {
-    state[key] = key === "menuName" ? input.value : numberValue(input.value);
+    if (key === "menuName") state[key] = input.value;
+    else if (MONEY_FIELD_KEYS.has(key)) state[key] = formatMoneyInput(input);
+    else state[key] = numberValue(input.value);
     calculate();
     if (key === "menuName") {
       window.clearTimeout(window.__menuAutoTimer);
@@ -946,36 +1018,71 @@ document.querySelector("#pricingOptions").addEventListener("click", (event) => {
   const button = event.target.closest("[data-apply-price]");
   if (!button) return;
   state.sellingPrice = numberValue(button.dataset.applyPrice);
-  fields.sellingPrice.value = state.sellingPrice;
+  fields.sellingPrice.value = formatMoneyValue(state.sellingPrice);
   calculate();
 });
+
+function updateIngredientCostCell(index) {
+  const row = rows.querySelector(`[data-index="${index}"]`)?.closest("tr");
+  const cost = row?.querySelector(".cost");
+  if (cost) cost.textContent = rupiah.format(ingredientCost(state.ingredients[index]));
+}
+
+function updateMasterRowFromIngredient(ingredient) {
+  const index = appState.masterIngredients.findIndex((master) => master.id === ingredient.masterId);
+  if (index < 0) { renderMaster(); return; }
+  const master = appState.masterIngredients[index];
+  const row = masterRows.querySelector(`[data-master-index="${index}"]`)?.closest("tr");
+  if (!row) { renderMaster(); return; }
+  const set = (key, value) => { const el = row.querySelector(`[data-master-key="${key}"]`); if (el && document.activeElement !== el) el.value = value; };
+  set("name", master.name); set("unit", master.unit); set("packSize", master.packSize);
+  set("packPrice", formatMoneyValue(master.packPrice));
+  set("mode", master.useBudomari ? "budomari" : "non-budomari");
+  set("budomari", master.budomari ?? 100);
+  const budomariInput = row.querySelector('[data-master-key="budomari"]');
+  if (budomariInput) budomariInput.disabled = !master.useBudomari;
+  const updated = row.querySelector(".updated-at");
+  if (updated && master.updatedAt) updated.textContent = new Date(master.updatedAt).toLocaleDateString("id-ID");
+}
 
 rows.addEventListener("input", (event) => {
   const input = event.target.closest("[data-index][data-key]");
   if (!input) return;
-  const ingredient = state.ingredients[Number(input.dataset.index)];
+  const index = Number(input.dataset.index);
+  const ingredient = state.ingredients[index];
+  if (!ingredient) return;
   const key = input.dataset.key;
   state.autoRecipeKey = null;
   if (key === "name") ingredient.masterId = null;
   if (key === "mode") {
     ingredient.useBudomari = input.value === "budomari";
+    const budomariInput = input.closest("tr")?.querySelector('[data-key="budomari"]');
+    if (budomariInput) budomariInput.disabled = !ingredient.useBudomari;
   } else if (key === "used") {
     ingredient.usedText = input.value;
     const parsed = parseQuantity(input.value);
     ingredient.usedInvalid = parsed === null;
+    input.classList.toggle("invalid-input", ingredient.usedInvalid);
+    input.setAttribute("aria-invalid", ingredient.usedInvalid ? "true" : "false");
     if (parsed !== null) ingredient.used = parsed;
+  } else if (key === "packPrice") {
+    ingredient.packPrice = formatMoneyInput(input);
   } else {
     ingredient[key] = ["name", "unit"].includes(key) ? input.value : numberValue(input.value);
   }
-  if (key !== "used") syncIngredientToMaster(ingredient);
-  renderIngredients();
-  renderMaster();
-  calculate();
-  const replacement = rows.querySelector(`[data-index="${input.dataset.index}"][data-key="${key}"]`);
-  replacement.focus();
-  if (replacement.setSelectionRange) {
-    replacement.setSelectionRange(replacement.value.length, replacement.value.length);
+  if (key !== "used") {
+    syncIngredientToMaster(ingredient);
+    updateMasterRowFromIngredient(ingredient);
   }
+  updateIngredientCostCell(index);
+  calculate();
+});
+
+rows.addEventListener("focusout", (event) => {
+  const input = event.target.closest('[data-index][data-key="packPrice"]');
+  if (!input) return;
+  const ingredient = state.ingredients[Number(input.dataset.index)];
+  if (ingredient) input.value = formatMoneyValue(ingredient.packPrice);
 });
 
 rows.addEventListener("focusout", (event) => {
@@ -1113,22 +1220,48 @@ document.querySelector("#addMasterButton").addEventListener("click", () => {
 });
 
 const masterRows = document.querySelector("#masterRows");
+function updateIngredientRowsFromMaster(master) {
+  state.ingredients.forEach((ingredient, index) => {
+    if (ingredient.masterId !== master.id) return;
+    const row = rows.querySelector(`[data-index="${index}"]`)?.closest("tr");
+    if (!row) return;
+    const set = (key, value) => { const el = row.querySelector(`[data-key="${key}"]`); if (el && document.activeElement !== el) el.value = value; };
+    set("name", ingredient.name); set("unit", ingredient.unit); set("packSize", ingredient.packSize);
+    set("packPrice", formatMoneyValue(ingredient.packPrice));
+    set("mode", ingredient.useBudomari ? "budomari" : "non-budomari");
+    set("budomari", ingredient.budomari ?? 100);
+    const budomariInput = row.querySelector('[data-key="budomari"]');
+    if (budomariInput) budomariInput.disabled = !ingredient.useBudomari;
+    updateIngredientCostCell(index);
+  });
+}
+
 masterRows.addEventListener("input", (event) => {
   const input = event.target.closest("[data-master-index][data-master-key]");
   if (!input) return;
   const master = appState.masterIngredients[Number(input.dataset.masterIndex)];
+  if (!master) return;
   const key = input.dataset.masterKey;
-  if (key === "mode") master.useBudomari = input.value === "budomari";
-  else if (["name", "unit"].includes(key)) master[key] = input.value;
+  if (key === "mode") {
+    master.useBudomari = input.value === "budomari";
+    const budomariInput = input.closest("tr")?.querySelector('[data-master-key="budomari"]');
+    if (budomariInput) budomariInput.disabled = !master.useBudomari;
+  } else if (["name", "unit"].includes(key)) master[key] = input.value;
+  else if (key === "packPrice") master.packPrice = formatMoneyInput(input);
   else master[key] = numberValue(input.value);
   master.updatedAt = new Date().toISOString();
   applyMasterToIngredients(master);
-  renderIngredients();
-  renderMaster();
+  updateIngredientRowsFromMaster(master);
+  const updated = input.closest("tr")?.querySelector(".updated-at");
+  if (updated) updated.textContent = new Date(master.updatedAt).toLocaleDateString("id-ID");
   calculate();
-  const replacement = masterRows.querySelector(`[data-master-index="${input.dataset.masterIndex}"][data-master-key="${key}"]`);
-  replacement.focus();
-  if (replacement.setSelectionRange) replacement.setSelectionRange(replacement.value.length, replacement.value.length);
+});
+
+masterRows.addEventListener("focusout", (event) => {
+  const input = event.target.closest('[data-master-index][data-master-key="packPrice"]');
+  if (!input) return;
+  const master = appState.masterIngredients[Number(input.dataset.masterIndex)];
+  if (master) input.value = formatMoneyValue(master.packPrice);
 });
 
 masterRows.addEventListener("click", (event) => {
