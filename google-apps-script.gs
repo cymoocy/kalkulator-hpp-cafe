@@ -173,19 +173,23 @@ function writeHppSheet(sheet, blocks) {
     const currentRow = rows.length + 1;
     rows.push(["Current Selling Price", "", "", "", "", "", "", block.currentSellingPrice || 0, "=H" + currentRow]);
     rows.push(["", "", "", "", "", "", "", "", ""]);
-    summaryRows.push([block.name, "=H" + currentRow, "=H" + portionRow]);
+    const summaryRow = summaryRows.length + 2;
+    summaryRows.push([block.name, "=H" + currentRow, "=H" + portionRow,
+      "=IF(K" + summaryRow + "=\"\";\"\";L" + summaryRow + "-M" + summaryRow + ")",
+      "=IF(OR(K" + summaryRow + "=\"\";L" + summaryRow + "=0);\"\";N" + summaryRow + "/L" + summaryRow + ")"]);
   });
   sheet.getRange(1, 1, rows.length, 9).setValues(rows);
-  sheet.getRange(1, 11, 1, 3).setValues([["Menu", "Current Selling Price", "Portion Cost"]]);
-  if (summaryRows.length) sheet.getRange(2, 11, summaryRows.length, 3).setValues(summaryRows);
+  if (sheet.getMaxColumns() < 15) sheet.insertColumnsAfter(sheet.getMaxColumns(), 15 - sheet.getMaxColumns());
+  sheet.getRange(1, 11, 1, 5).setValues([["Menu", "Current Selling Price", "Portion Cost", "Untung per Porsi", "Margin %"]]);
+  if (summaryRows.length) sheet.getRange(2, 11, summaryRows.length, 5).setValues(summaryRows);
   formatHppSheet(sheet, rows.length, blocks);
 }
 
 function formatHppSheet(sheet, rowCount, blocks) {
   const blue = "#2f5597", lightBlue = "#dbeafe", yellow = "#fff8cc";
   sheet.setFrozenRows(1);
-  sheet.getRange(1, 1, 1, 13).setBackground(blue).setFontColor("#ffffff").setFontWeight("bold");
-  const widths = [220, 90, 60, 120, 85, 140, 95, 150, 150, 24, 190, 150, 120];
+  sheet.getRange(1, 1, 1, 15).setBackground(blue).setFontColor("#ffffff").setFontWeight("bold");
+  const widths = [220, 90, 60, 120, 85, 140, 95, 150, 150, 24, 190, 150, 120, 150, 110];
   widths.forEach(function(w, i) { sheet.setColumnWidth(i + 1, w); });
   let r = 2;
   blocks.forEach(function(block) {
@@ -206,10 +210,12 @@ function formatHppSheet(sheet, rowCount, blocks) {
     sheet.getRange(summaryStart + 5, 8, 1, 1).setBackground(yellow);
     r = summaryStart + 7;
   });
-  sheet.getRange(1, 1, Math.max(rowCount, 1), 13).setBorder(true, true, true, true, true, true);
+  sheet.getRange(1, 1, Math.max(rowCount, 1), 15).setBorder(true, true, true, true, true, true);
   sheet.getRange(2, 4, Math.max(rowCount - 1, 1), 3).setNumberFormat('#,##0');
   sheet.getRange(2, 8, Math.max(rowCount - 1, 1), 2).setNumberFormat('#,##0');
-  sheet.getRange(2, 12, Math.max(rowCount - 1, 1), 2).setNumberFormat('#,##0');
+  sheet.getRange(2, 12, Math.max(rowCount - 1, 1), 3).setNumberFormat('#,##0');
+  if (blocks.length) sheet.getRange(2, 14, blocks.length, 2).setBackground(lightBlue);
+  if (blocks.length) sheet.getRange(2, 15, blocks.length, 1).setNumberFormat('0.0%');
   // Theoretical Food Cost % disimpan sebagai desimal (0,37 = 37%),
   // jadi formatnya harus persen, bukan #,##0 yang menampilkannya sebagai 0.
   let fr = 2;
