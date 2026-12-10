@@ -4,7 +4,7 @@ Website sederhana untuk menghitung Harga Pokok Penjualan (HPP) menu cafe per por
 
 ## Fitur
 
-- Tambah dan hapus bahan
+- Tambah dan hapus bahan per menu lewat tombol **Hapus** di kanan tiap baris Bahan per porsi (menghapus dari menu aktif saja, Master bahan tetap aman)
 - Isi bahan dan bumbu otomatis mengikuti nama menu cafe yang diketik, termasuk menu gabungan seperti Ayam Bakar Madu atau Nasi Udang Saus Padang; harga kemasan tetap diisi manual sesuai harga pasar
 - Hitung biaya bahan dari isi dan harga kemasan
 - Mode Budomari atau Non-budomari per bahan; Non-budomari adalah default untuk bahan yang seluruhnya terpakai

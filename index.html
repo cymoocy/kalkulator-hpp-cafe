@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kalkulator HPP Cafe</title>
-  <link rel="stylesheet" href="style.css?v=worth-20261210">
+  <link rel="stylesheet" href="style.css?v=hapus-bahan-20261210">
 </head>
 <body>
   <header class="hero">
@@ -78,7 +78,7 @@
       <div class="section-title">
         <div>
           <h2>2. Bahan per porsi</h2>
-          <p>Isi jumlah bersih yang dipakai dan harga kemasan belinya. Pilih Non-budomari untuk bahan yang seluruhnya terpakai. Pilih Budomari untuk bahan yang menyusut setelah dibersihkan/dipotong, lalu isi persentasenya, misalnya 80%.</p>
+          <p>Isi jumlah bersih yang dipakai dan harga kemasan belinya. Bahan yang tidak perlu bisa dihapus dari menu ini dengan tombol <strong>Hapus</strong> di kanan tiap baris; bahan di Master bahan tidak ikut terhapus. Pilih Non-budomari untuk bahan yang seluruhnya terpakai. Pilih Budomari untuk bahan yang menyusut setelah dibersihkan/dipotong, lalu isi persentasenya, misalnya 80%.</p>
         </div>
         <div class="ingredient-actions">
           <button id="autoRecipeButton" class="ghost" type="button">Isi bahan otomatis</button>
@@ -99,7 +99,7 @@
               <th>Mode bahan</th>
               <th>Budomari (%)</th>
               <th>Biaya/porsi</th>
-              <th></th>
+              <th class="action-column">Aksi</th>
             </tr>
           </thead>
           <tbody id="ingredientRows"></tbody>
@@ -213,6 +213,6 @@
     <p id="syncStatusBottom" class="recipe-status">Belum sinkron di browser ini.</p>
   </section>
 
-  <script src="script.js?v=worth-20261210"></script>
+  <script src="script.js?v=hapus-bahan-20261210"></script>
 </body>
 </html>

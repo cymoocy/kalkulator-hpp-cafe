@@ -436,3 +436,48 @@ button.remove:hover { background: rgb(251 113 133 / 12%); }
 @media (max-width: 900px) {
   .pricing-options, .grid.three { grid-template-columns: 1fr; }
 }
+
+/* Tombol hapus bahan: kolom aksi selalu terlihat walau tabel digeser */
+th.action-column,
+td.action-column {
+  position: sticky;
+  right: 0;
+  z-index: 2;
+  min-width: 104px;
+  background: #162338;
+  box-shadow: -10px 0 14px rgb(0 0 0 / 18%);
+}
+td.action-column { background: #121c2b; }
+button.remove-ingredient {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 88px;
+  min-height: 44px;
+  padding: 10px 12px;
+  border: 1px solid rgb(251 113 133 / 55%);
+  border-radius: 12px;
+  background: rgb(251 113 133 / 12%);
+  color: #fda4af;
+  font-size: .92rem;
+  font-weight: 800;
+  white-space: nowrap;
+  cursor: pointer;
+}
+button.remove-ingredient:hover,
+button.remove-ingredient:focus-visible {
+  background: rgb(251 113 133 / 24%);
+  color: #fff1f2;
+  outline: 2px solid #fb7185;
+  outline-offset: 2px;
+}
+.empty-ingredients {
+  padding: 22px 12px;
+  color: var(--muted);
+  text-align: center;
+}
+@media (max-width: 560px) {
+  th.action-column,
+  td.action-column { min-width: 96px; padding-right: 8px; }
+  button.remove-ingredient { min-width: 82px; padding: 10px 8px; }
+}

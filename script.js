@@ -584,6 +584,10 @@ function ingredientCost(ingredient) {
 }
 
 function renderIngredients() {
+  if (!state.ingredients.length) {
+    rows.innerHTML = `<tr><td class="empty-ingredients" colspan="9">Belum ada bahan di menu ini. Klik <strong>+ Tambah bahan</strong> untuk menambahkan bahan lagi.</td></tr>`;
+    return;
+  }
   rows.innerHTML = state.ingredients.map((ingredient, index) => `
     <tr>
       <td><input data-index="${index}" data-key="name" type="text" value="${escapeHtml(ingredient.name)}"></td>
@@ -599,7 +603,7 @@ function renderIngredients() {
       </td>
       <td><input data-index="${index}" data-key="budomari" type="number" min="0" max="100" step="0.5" value="${ingredient.budomari ?? 100}" ${ingredient.useBudomari ? "" : "disabled"} title="Aktif hanya pada mode Budomari."></td>
       <td class="cost">${rupiah.format(ingredientCost(ingredient))}</td>
-      <td><button class="remove" type="button" data-remove="${index}" aria-label="Hapus bahan">×</button></td>
+      <td class="action-column"><button class="remove remove-ingredient" type="button" data-remove="${index}" aria-label="Hapus bahan ${escapeHtml(ingredient.name)} dari menu ini" title="Hapus bahan ini dari menu aktif">× Hapus</button></td>
     </tr>
   `).join("");
 }
