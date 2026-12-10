@@ -1,12 +1,12 @@
 :root {
-  --bg: #f6f0e8;
-  --card: #fffdf9;
-  --text: #2b211b;
-  --muted: #75665c;
-  --accent: #7a4a2b;
-  --accent-dark: #5f3820;
-  --accent-soft: #f0dfcf;
-  --border: #e4d5c6;
+  --bg: #eef2f5;
+  --card: #ffffff;
+  --text: #111827;
+  --muted: #64748b;
+  --accent: #0f766e;
+  --accent-dark: #115e59;
+  --accent-soft: #ccfbf1;
+  --border: #e2e8f0;
   --good: #237a4b;
   --warn: #a15c00;
   --bad: #b42318;
@@ -17,7 +17,7 @@
 body {
   margin: 0;
   font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
-  background: radial-gradient(circle at top left, #fff7ea, var(--bg) 48%);
+  background: radial-gradient(circle at top left, rgb(45 212 191 / 18%), transparent 34rem), radial-gradient(circle at top right, rgb(56 189 248 / 14%), transparent 30rem), var(--bg);
   color: var(--text);
 }
 
@@ -59,7 +59,7 @@ h2 { margin: 0 0 18px; font-size: 1.25rem; }
   border: 1px solid var(--border);
   border-radius: 24px;
   padding: clamp(20px, 4vw, 32px);
-  box-shadow: 0 18px 45px rgb(83 52 31 / 10%);
+  box-shadow: 0 18px 45px rgb(15 23 42 / 8%);
 }
 
 .grid { display: grid; gap: 16px; margin-bottom: 34px; }
@@ -111,7 +111,7 @@ th, td { padding: 10px 6px; border-bottom: 1px solid var(--border); text-align: 
 th { color: var(--muted); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
 td input, td select { min-width: 68px; padding: 10px 8px; }
 td select { min-width: 128px; }
-td input:disabled { background: #f1ebe4; color: var(--muted); cursor: not-allowed; }
+td input:disabled { background: #f1f5f9; color: var(--muted); cursor: not-allowed; }
 td:first-child input { min-width: 118px; }
 .cost { font-weight: 800; white-space: nowrap; }
 .remove { background: transparent; color: var(--bad); padding: 8px; font-size: 1.15rem; }
@@ -190,7 +190,7 @@ dd { margin: 0; font-weight: 800; text-align: right; }
 }
 .menu-tab small { color: var(--muted); font-weight: 600; }
 .menu-tab.active { background: var(--accent); color: white; border-color: var(--accent); }
-.menu-tab.active small { color: #f4e4d4; }
+.menu-tab.active small { color: #ccfbf1; }
 .toolbar-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
 button.danger { color: var(--bad); }
 .master-card {
@@ -253,3 +253,76 @@ button:disabled { opacity: .55; cursor: wait; }
   cursor: pointer;
 }
 .auto-sync-toggle input { width: auto; }
+
+/* Modern refresh */
+body { min-height: 100vh; }
+.hero h1 {
+  background: linear-gradient(90deg, #0f172a, #0f766e 58%, #0284c7);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+}
+.card {
+  border-radius: 22px;
+  border-color: rgb(226 232 240 / 90%);
+  box-shadow: 0 20px 50px rgb(15 23 42 / 7%);
+}
+input, select {
+  background: #f8fafc;
+  border-radius: 13px;
+  transition: border-color .18s ease, box-shadow .18s ease, background .18s ease;
+}
+input:focus, select:focus {
+  background: white;
+  outline: none;
+  border-color: #14b8a6;
+  box-shadow: 0 0 0 4px rgb(20 184 166 / 16%);
+}
+button {
+  background: linear-gradient(135deg, #0f766e, #0891b2);
+  box-shadow: 0 10px 24px rgb(15 118 110 / 22%);
+  transition: transform .16s ease, box-shadow .16s ease, background .16s ease;
+}
+button:hover {
+  background: linear-gradient(135deg, #115e59, #0369a1);
+  transform: translateY(-1px);
+  box-shadow: 0 14px 30px rgb(15 118 110 / 26%);
+}
+button.ghost {
+  background: white;
+  color: #0f766e;
+  box-shadow: none;
+}
+button.ghost:hover { background: #f0fdfa; }
+button.remove { background: transparent; box-shadow: none; }
+button.remove:hover { background: #fff1f2; transform: none; }
+th {
+  background: #f8fafc;
+  color: #475569;
+}
+.recipe-status {
+  background: linear-gradient(135deg, #f0fdfa, #ecfeff);
+  color: #115e59;
+  border: 1px solid #99f6e4;
+}
+.menu-tab {
+  background: #f8fafc;
+  transition: transform .16s ease, border-color .16s ease, background .16s ease;
+}
+.menu-tab:hover { transform: translateY(-1px); border-color: #5eead4; }
+.menu-tab.active {
+  background: linear-gradient(135deg, #0f766e, #0891b2);
+  border-color: transparent;
+  box-shadow: 0 12px 26px rgb(15 118 110 / 24%);
+}
+.main-result {
+  background: linear-gradient(145deg, #0f172a, #0f766e 72%, #0891b2);
+  box-shadow: 0 18px 38px rgb(15 118 110 / 24%);
+}
+.sync-big-button {
+  background: linear-gradient(135deg, #0f766e, #0284c7);
+  box-shadow: 0 16px 34px rgb(2 132 199 / 24%);
+}
+.status.good { background: #ecfdf5; }
+.status.warn { background: #fffbeb; }
+.status.bad { background: #fff1f2; }
