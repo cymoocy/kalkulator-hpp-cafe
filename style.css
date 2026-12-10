@@ -487,3 +487,35 @@ td input.invalid-input {
   border-color: #f87171;
   box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.18);
 }
+
+
+/* Harga kemasan: kolom lebar tanpa spinner panah atas/bawah */
+table.ingredient-table { min-width: 980px; }
+table.master-table { min-width: 900px; }
+th.pack-price-column,
+td.pack-price-column {
+  width: 196px;
+  min-width: 196px;
+}
+td input.pack-price-input {
+  min-width: 180px;
+  padding: 11px 14px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+input.pack-price-input::-webkit-outer-spin-button,
+input.pack-price-input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  appearance: none;
+  margin: 0;
+}
+@media (max-width: 560px) {
+  th.pack-price-column,
+  td.pack-price-column {
+    width: 176px;
+    min-width: 176px;
+  }
+  td input.pack-price-input { min-width: 160px; }
+}

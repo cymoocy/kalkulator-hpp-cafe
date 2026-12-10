@@ -705,7 +705,7 @@ function renderIngredients() {
       <td><input data-index="${index}" data-key="used" type="text" inputmode="text" autocomplete="off" spellcheck="false" class="${ingredient.usedInvalid ? "invalid-input" : ""}" aria-invalid="${ingredient.usedInvalid ? "true" : "false"}" title="Bisa ditulis 1/2, 1/4, 1/3, 1 1/2, setengah, seperempat, atau sepertiga." placeholder="1/2" value="${escapeHtml(quantityDisplay(ingredient))}"></td>
       <td><input data-index="${index}" data-key="unit" type="text" value="${escapeHtml(ingredient.unit)}"></td>
       <td><input data-index="${index}" data-key="packSize" type="number" min="0" step="any" value="${ingredient.packSize}"></td>
-      <td><input data-index="${index}" data-key="packPrice" type="number" min="0" step="100" value="${ingredient.packPrice}"></td>
+      <td class="pack-price-column"><input class="pack-price-input" data-index="${index}" data-key="packPrice" type="number" inputmode="numeric" min="0" step="100" value="${ingredient.packPrice}" aria-label="Harga kemasan ${escapeHtml(ingredient.name)}"></td>
       <td>
         <select data-index="${index}" data-key="mode" aria-label="Mode budomari ${escapeHtml(ingredient.name)}">
           <option value="non-budomari" ${ingredient.useBudomari ? "" : "selected"}>Non-budomari</option>
@@ -761,7 +761,7 @@ function renderMaster() {
       <td><input data-master-index="${index}" data-master-key="name" type="text" value="${escapeHtml(master.name)}"></td>
       <td><input data-master-index="${index}" data-master-key="unit" type="text" value="${escapeHtml(master.unit)}"></td>
       <td><input data-master-index="${index}" data-master-key="packSize" type="number" min="0" step="any" value="${master.packSize}"></td>
-      <td><input data-master-index="${index}" data-master-key="packPrice" type="number" min="0" step="100" value="${master.packPrice}"></td>
+      <td class="pack-price-column"><input class="pack-price-input" data-master-index="${index}" data-master-key="packPrice" type="number" inputmode="numeric" min="0" step="100" value="${master.packPrice}" aria-label="Harga kemasan master ${escapeHtml(master.name)}"></td>
       <td>
         <select data-master-index="${index}" data-master-key="mode">
           <option value="non-budomari" ${master.useBudomari ? "" : "selected"}>Non-budomari</option>

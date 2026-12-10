@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kalkulator HPP Cafe</title>
-  <link rel="stylesheet" href="style.css?v=kosongkan-semua-20261210">
+  <link rel="stylesheet" href="style.css?v=harga-kemasan-lebar-20261210">
 </head>
 <body>
   <header class="hero">
@@ -89,14 +89,14 @@
 
       <p id="recipeStatus" class="recipe-status">Ketik nama menu cafe apa pun, misalnya Spaghetti, Ayam Bakar Madu, atau Nasi Udang Saus Padang. Bahan dan bumbunya akan mengikuti menu tersebut; harga kemasan tetap kamu isi sesuai harga pasar.</p>
       <div class="table-wrap">
-        <table>
+        <table class="ingredient-table">
           <thead>
             <tr>
               <th>Bahan</th>
               <th>Dipakai<br><small>1/2 · 1/4 · setengah</small></th>
               <th>Satuan</th>
               <th>Isi kemasan</th>
-              <th>Harga kemasan (Rp)</th>
+              <th class="pack-price-column">Harga kemasan (Rp)</th>
               <th>Mode bahan</th>
               <th>Budomari (%)</th>
               <th>Biaya/porsi</th>
@@ -180,13 +180,13 @@
       <button id="addMasterButton" type="button">+ Tambah bahan master</button>
     </div>
     <div class="table-wrap master-wrap">
-      <table>
+      <table class="master-table">
         <thead>
           <tr>
             <th>Bahan</th>
             <th>Satuan</th>
             <th>Isi kemasan</th>
-            <th>Harga kemasan (Rp)</th>
+            <th class="pack-price-column">Harga kemasan (Rp)</th>
             <th>Mode bahan</th>
             <th>Budomari (%)</th>
             <th>Terakhir diubah</th>
@@ -214,6 +214,6 @@
     <p id="syncStatusBottom" class="recipe-status">Belum sinkron di browser ini.</p>
   </section>
 
-  <script src="script.js?v=kosongkan-semua-20261210"></script>
+  <script src="script.js?v=harga-kemasan-lebar-20261210"></script>
 </body>
 </html>
