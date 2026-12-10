@@ -1,20 +1,29 @@
-# Muse First Project
+# Kalkulator HPP Cafe
 
-Proyek HTML pertama icadd yang dikerjakan bareng Muse lewat GitHub.
+Website sederhana untuk menghitung Harga Pokok Penjualan (HPP) menu cafe per porsi.
+
+## Fitur
+
+- Tambah dan hapus bahan
+- Hitung biaya bahan dari isi dan harga kemasan
+- Cadangan waste dan biaya lain per porsi
+- Margin rupiah dan persen
+- Rekomendasi harga jual berdasarkan target margin
+- Simulasi laba harian dan titik impas
+- Data tersimpan otomatis di browser
 
 ## Cara menjalankan
 
 Buka `index.html` di browser, atau jalankan server lokal:
 
-```bash
-python -m http.server 8000
+```powershell
+py -m http.server 8000
 ```
 
 Lalu buka http://localhost:8000
 
-## Struktur
+## Contoh awal
 
-- `index.html` — struktur halaman
-- `style.css` — tampilan
-- `script.js` — interaksi
+Contoh Kopi Susu memakai harga jual Rp18.000 dan menghasilkan HPP Rp7.720 sebelum waste dan biaya lain. Angka bahan hanya contoh dan harus diganti dengan resep serta harga beli cafe yang sebenarnya.
+
 > Status: Starter HTML sudah terhubung dan berhasil diedit Muse langsung dari web GitHub.

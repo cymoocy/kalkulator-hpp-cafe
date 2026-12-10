@@ -3,20 +3,101 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Muse First Project</title>
+  <title>Kalkulator HPP Cafe</title>
   <link rel="stylesheet" href="style.css">
 </head>
 <body>
-  <main class="card">
-    <p class="eyebrow">Halo, icadd 👋</p>
-    <h1>Repository pertamaku sudah jalan.</h1>
-    <p class="lead">Ini proyek HTML pertama yang dibuat dan diedit bareng Muse lewat GitHub. Tinggal clone di VS Code, lalu kita kembangkan dari sini.</p>
-    <div class="actions">
-      <button id="counterButton" type="button">Klik aku: <span id="counter">0</span></button>
-      <button id="themeButton" class="secondary" type="button">Mode gelap</button>
+  <header class="hero">
+    <div>
+      <p class="eyebrow">Cafe icadd</p>
+      <h1>Kalkulator HPP Cafe</h1>
+      <p>Hitung modal per porsi, margin, rekomendasi harga jual, sampai titik impas harian.</p>
     </div>
-    <p class="note">Coba ubah teks ini dari VS Code, commit, lalu push. Setelah itu minta Muse melanjutkan fiturnya.</p>
+    <button id="resetButton" class="ghost" type="button">Reset contoh</button>
+  </header>
+
+  <main class="layout">
+    <section class="card">
+      <h2>1. Menu</h2>
+      <div class="grid two">
+        <label>Nama menu
+          <input id="menuName" type="text" placeholder="Contoh: Kopi Susu">
+        </label>
+        <label>Harga jual per porsi (Rp)
+          <input id="sellingPrice" type="number" min="0" step="500">
+        </label>
+        <label>Target margin (%)
+          <input id="targetMargin" type="number" min="0" max="95" step="1">
+        </label>
+        <label>Biaya lain per porsi (Rp)
+          <input id="otherCost" type="number" min="0" step="100">
+          <small>Gas, listrik, sedotan, stiker, dan sejenisnya.</small>
+        </label>
+        <label>Cadangan waste (%)
+          <input id="wastePercent" type="number" min="0" max="100" step="0.5">
+          <small>Untuk bahan tumpah, gagal buat, atau susut.</small>
+        </label>
+      </div>
+
+      <div class="section-title">
+        <div>
+          <h2>2. Bahan per porsi</h2>
+          <p>Isi jumlah yang dipakai dan harga kemasan belinya. Biaya per porsi dihitung otomatis.</p>
+        </div>
+        <button id="addIngredientButton" type="button">+ Tambah bahan</button>
+      </div>
+
+      <div class="table-wrap">
+        <table>
+          <thead>
+            <tr>
+              <th>Bahan</th>
+              <th>Dipakai</th>
+              <th>Satuan</th>
+              <th>Isi kemasan</th>
+              <th>Harga kemasan (Rp)</th>
+              <th>Biaya/porsi</th>
+              <th></th>
+            </tr>
+          </thead>
+          <tbody id="ingredientRows"></tbody>
+        </table>
+      </div>
+
+      <h2>3. Simulasi harian</h2>
+      <div class="grid two">
+        <label>Biaya tetap per hari (Rp)
+          <input id="fixedDailyCost" type="number" min="0" step="10000">
+          <small>Sewa harian, gaji, internet, dan biaya tetap lain.</small>
+        </label>
+        <label>Perkiraan terjual per hari (porsi)
+          <input id="portionsPerDay" type="number" min="0" step="1">
+        </label>
+      </div>
+      <p class="save-note">Data tersimpan otomatis di browser ini.</p>
+    </section>
+
+    <aside class="card results" aria-live="polite">
+      <p class="eyebrow">Hasil untuk <span id="resultMenuName">menu</span></p>
+      <div class="main-result">
+        <span>HPP per porsi</span>
+        <strong id="hppResult">Rp0</strong>
+      </div>
+      <dl>
+        <div><dt>Subtotal bahan</dt><dd id="ingredientSubtotal">Rp0</dd></div>
+        <div><dt>Cadangan waste</dt><dd id="wasteResult">Rp0</dd></div>
+        <div><dt>Margin per porsi</dt><dd id="marginResult">Rp0</dd></div>
+        <div><dt>Margin</dt><dd id="marginPercentResult">0%</dd></div>
+        <div><dt>Rekomendasi harga</dt><dd id="recommendedPrice">Rp0</dd></div>
+        <div><dt>Laba kotor harian</dt><dd id="dailyGross">Rp0</dd></div>
+        <div><dt>Laba bersih harian</dt><dd id="dailyNet">Rp0</dd></div>
+        <div><dt>Titik impas</dt><dd id="breakEven">-</dd></div>
+      </dl>
+      <p id="marginStatus" class="status"></p>
+      <p class="formula">Rekomendasi harga dibulatkan ke atas ke kelipatan Rp500 terdekat.</p>
+    </aside>
   </main>
+
   <script src="script.js"></script>
 </body>
 </html>
