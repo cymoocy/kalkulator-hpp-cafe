@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kalkulator HPP Cafe</title>
-  <link rel="stylesheet" href="style.css?v=harga-jual-20261210">
+  <link rel="stylesheet" href="style.css?v=stock-opname-manual-20261211">
 </head>
 <body>
   <header class="hero">
@@ -36,7 +36,7 @@
     <div>
       <p class="eyebrow">Google Sheets</p>
       <h2>Sinkron ke Template Closing Cafe Harian</h2>
-      <p>Master bahan masuk ke tab Master_Bahan dan tabel Modal Bahan Baku tiap menu masuk ke tab HPP. Harga jual yang diisi di kalkulator menjadi Current Selling Price; kalau kosong, harga jual yang sudah ada di spreadsheet tidak ditimpa. URL dan token sinkron hanya tersimpan di browser ini.</p>
+      <p>Master bahan masuk ke tab Master_Bahan dan tabel Modal Bahan Baku tiap menu masuk ke tab HPP. Stock Opname masuk terpisah ke tab Stok_Harian. Semua sinkron murni manual: data hanya masuk spreadsheet setelah kamu klik tombolnya, tidak ada sinkron otomatis saat mengetik. URL dan token sinkron hanya tersimpan di browser ini.</p>
     </div>
     <div class="sync-grid">
       <label>URL Web App Apps Script
@@ -46,7 +46,7 @@
         <input id="syncToken" type="password" autocomplete="off" placeholder="Token dari Apps Script">
       </label>
       <div class="sync-actions">
-        <button id="syncSheetsButton" type="button">Sinkron ke Google Sheets</button>
+        <button id="syncSheetsButton" type="button">Input Menu ke Spreadsheet</button>
         <button id="pullPricesButton" class="ghost" type="button">Ambil harga dari Sheets</button>
       </div>
     </div>
@@ -185,22 +185,47 @@
     </div>
   </section>
 
+  <section class="card stock-card">
+    <div class="section-title">
+      <div>
+        <p class="eyebrow">Stok di toko</p>
+        <h2>Stock Opname</h2>
+        <p>Catat stok bahan yang ada di toko saat ini, terpisah dari Master bahan (daftar harga). Isi stok awal, barang masuk, terpakai, waste/rusak, dan stok fisik hasil hitung. Stok seharusnya dan selisih dihitung otomatis di sini, tetapi data baru masuk ke tab Stok_Harian setelah kamu klik tombol Input Stock Opname ke Spreadsheet.</p>
+      </div>
+      <button id="addStockButton" type="button">+ Tambah bahan stok</button>
+    </div>
+    <div class="grid two">
+      <label>Tanggal stock opname
+        <input id="stockDate" type="date">
+      </label>
+      <label>&nbsp;
+        <button id="fillStockFromMasterButton" class="ghost" type="button">Isi dari Master bahan</button>
+      </label>
+    </div>
+    <div class="table-wrap stock-wrap">
+      <table class="stock-table">
+        <thead><tr><th>Bahan</th><th>Satuan</th><th>Stok awal</th><th>Barang masuk</th><th>Terpakai</th><th>Waste/Rusak</th><th>Stok seharusnya</th><th>Stok fisik</th><th>Selisih</th><th>Catatan</th><th>Aksi</th></tr></thead>
+        <tbody id="stockRows"></tbody>
+      </table>
+    </div>
+    <div class="sync-bottom-actions">
+      <button id="syncStockButton" class="sync-big-button" type="button">Input Stock Opname ke Spreadsheet</button>
+    </div>
+    <p id="stockSyncStatus" class="recipe-status">Stock opname belum diinput ke spreadsheet dari browser ini.</p>
+  </section>
+
   <section class="card sync-bottom-card">
     <div>
       <p class="eyebrow">Selesai input?</p>
-      <h2>Input ke Spreadsheet</h2>
-      <p>Setelah semua menu, bahan, dan harga selesai diisi, klik tombol ini. Data langsung masuk ke Template Closing Cafe Harian.</p>
+      <h2>Input Menu ke Spreadsheet</h2>
+      <p>Setelah semua menu, bahan, dan harga selesai diisi, klik tombol ini. Sinkron murni manual, tidak ada data yang masuk sendiri saat kamu mengetik.</p>
     </div>
     <div class="sync-bottom-actions">
-      <button id="syncSheetsButtonBottom" class="sync-big-button" type="button">Input ke Spreadsheet</button>
-      <label class="auto-sync-toggle">
-        <input id="autoSyncToggle" type="checkbox">
-        Sinkron otomatis setelah perubahan
-      </label>
+      <button id="syncSheetsButtonBottom" class="sync-big-button" type="button">Input Menu ke Spreadsheet</button>
     </div>
     <p id="syncStatusBottom" class="recipe-status">Belum sinkron di browser ini.</p>
   </section>
 
-  <script src="script.js?v=harga-jual-20261210"></script>
+  <script src="script.js?v=stock-opname-manual-20261211"></script>
 </body>
 </html>

@@ -695,7 +695,35 @@ function emptyAppState() {
   return {
     menus: [menu],
     activeMenuId: menu.id,
-    masterIngredients: []
+    masterIngredients: [],
+    stockOpname: emptyStockOpname()
+  };
+}
+
+function emptyStockOpname() {
+  return { date: new Date().toISOString().slice(0, 10), rows: [] };
+}
+
+function normalizeStockRow(row) {
+  return {
+    id: row.id || uid("stok"),
+    name: row.name || "",
+    unit: normalizeBaseUnit(row.unit),
+    openingStock: numberValue(row.openingStock),
+    incomingStock: numberValue(row.incomingStock),
+    usedStock: numberValue(row.usedStock),
+    wasteStock: numberValue(row.wasteStock),
+    physicalStock: numberValue(row.physicalStock),
+    note: row.note || ""
+  };
+}
+
+function normalizeStockOpname(stock) {
+  const base = emptyStockOpname();
+  if (!stock || typeof stock !== "object") return base;
+  return {
+    date: /^\d{4}-\d{2}-\d{2}$/.test(stock.date || "") ? stock.date : base.date,
+    rows: Array.isArray(stock.rows) ? stock.rows.map(normalizeStockRow) : []
   };
 }
 
@@ -748,6 +776,7 @@ function loadAppState() {
       saved.menus = saved.menus.map(normalizeMenu);
       saved.masterIngredients = Array.isArray(saved.masterIngredients) ? saved.masterIngredients.map(normalizeMaster) : buildMasterFromMenus(saved.menus);
       saved.activeMenuId = saved.menus.some((menu) => menu.id === saved.activeMenuId) ? saved.activeMenuId : saved.menus[0].id;
+      saved.stockOpname = normalizeStockOpname(saved.stockOpname);
       return saved;
     }
   } catch {}
@@ -761,12 +790,12 @@ function loadAppState() {
   return {
     menus,
     activeMenuId: firstMenu.id,
-    masterIngredients: buildMasterFromMenus(menus)
+    masterIngredients: buildMasterFromMenus(menus),
+    stockOpname: emptyStockOpname()
   };
 }
 
 let appState = loadAppState();
-let suppressAutoSync = false;
 let state = appState.menus.find((menu) => menu.id === appState.activeMenuId) || appState.menus[0];
 
 function saveAppState() {
@@ -958,6 +987,37 @@ function renderMaster() {
   `).join("");
 }
 
+function stockExpected(row) {
+  return numberValue(row.openingStock) + numberValue(row.incomingStock) - numberValue(row.usedStock) - numberValue(row.wasteStock);
+}
+
+function renderStock() {
+  appState.stockOpname = normalizeStockOpname(appState.stockOpname);
+  const dateInput = document.querySelector("#stockDate");
+  if (dateInput && document.activeElement !== dateInput) dateInput.value = appState.stockOpname.date;
+  const body = document.querySelector("#stockRows");
+  if (!body) return;
+  if (!appState.stockOpname.rows.length) {
+    body.innerHTML = `<tr><td colspan="11">Belum ada bahan stok. Klik + Tambah bahan stok atau Isi dari Master bahan.</td></tr>`;
+    return;
+  }
+  body.innerHTML = appState.stockOpname.rows.map((row, index) => {
+    const expected = stockExpected(row);
+    const diff = numberValue(row.physicalStock) - expected;
+    const num = (key) => `<input data-stock-index="${index}" data-stock-key="${key}" type="number" min="0" step="any" value="${row[key]}">`;
+    return `<tr>
+      <td><input data-stock-index="${index}" data-stock-key="name" type="text" value="${escapeHtml(row.name)}"></td>
+      <td><select class="unit-select" data-stock-index="${index}" data-stock-key="unit">${unitOptions(normalizeBaseUnit(row.unit))}</select></td>
+      <td>${num("openingStock")}</td><td>${num("incomingStock")}</td><td>${num("usedStock")}</td><td>${num("wasteStock")}</td>
+      <td data-stock-expected="${index}">${expected}</td>
+      <td>${num("physicalStock")}</td>
+      <td data-stock-diff="${index}">${diff}</td>
+      <td><input data-stock-index="${index}" data-stock-key="note" type="text" value="${escapeHtml(row.note)}"></td>
+      <td><button class="remove" type="button" data-remove-stock="${index}" aria-label="Hapus bahan stok">× Hapus</button></td>
+    </tr>`;
+  }).join("");
+}
+
 function roundUp500(value) {
   return Math.ceil(value / 500) * 500;
 }
@@ -1055,7 +1115,6 @@ function calculate() {
   renderPricing(result);
   saveAppState();
   renderMenuTabs();
-  if (typeof scheduleAutoSync === "function") scheduleAutoSync();
 }
 
 function syncFields() {
@@ -1363,6 +1422,46 @@ masterRows.addEventListener("click", (event) => {
   saveAppState();
 });
 
+document.querySelector("#addStockButton").addEventListener("click", () => {
+  appState.stockOpname = normalizeStockOpname(appState.stockOpname);
+  appState.stockOpname.rows.push(normalizeStockRow({ name: "Bahan stok baru", unit: "gr" }));
+  renderStock(); saveAppState();
+});
+document.querySelector("#fillStockFromMasterButton").addEventListener("click", () => {
+  appState.stockOpname = normalizeStockOpname(appState.stockOpname);
+  appState.masterIngredients.forEach((master) => {
+    if (!appState.stockOpname.rows.some((row) => normalizeMenuName(row.name) === normalizeMenuName(master.name))) {
+      appState.stockOpname.rows.push(normalizeStockRow({ name: master.name, unit: master.unit }));
+    }
+  });
+  renderStock(); saveAppState();
+});
+document.querySelector("#stockDate").addEventListener("input", (event) => {
+  appState.stockOpname = normalizeStockOpname(appState.stockOpname);
+  appState.stockOpname.date = event.target.value;
+  saveAppState();
+});
+const stockRowsEl = document.querySelector("#stockRows");
+stockRowsEl.addEventListener("input", (event) => {
+  const input = event.target.closest("[data-stock-index][data-stock-key]");
+  if (!input) return;
+  const row = appState.stockOpname.rows[Number(input.dataset.stockIndex)];
+  if (!row) return;
+  const key = input.dataset.stockKey;
+  row[key] = ["name", "note", "unit"].includes(key) ? input.value : numberValue(input.value);
+  const tr = input.closest("tr");
+  const expected = stockExpected(row);
+  const expEl = tr?.querySelector("[data-stock-expected]"); if (expEl) expEl.textContent = expected;
+  const diffEl = tr?.querySelector("[data-stock-diff]"); if (diffEl) diffEl.textContent = numberValue(row.physicalStock) - expected;
+  saveAppState();
+});
+stockRowsEl.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-remove-stock]");
+  if (!button) return;
+  appState.stockOpname.rows.splice(Number(button.dataset.removeStock), 1);
+  renderStock(); saveAppState();
+});
+
 document.querySelector("#exportButton").addEventListener("click", () => {
   saveAppState();
   const blob = new Blob([JSON.stringify(appState, null, 2)], { type: "application/json" });
@@ -1385,11 +1484,13 @@ importFile.addEventListener("change", async () => {
     imported.menus = imported.menus.map(normalizeMenu);
     imported.masterIngredients = Array.isArray(imported.masterIngredients) ? imported.masterIngredients.map(normalizeMaster) : buildMasterFromMenus(imported.menus);
     imported.activeMenuId = imported.menus.some((menu) => menu.id === imported.activeMenuId) ? imported.activeMenuId : imported.menus[0].id;
+    imported.stockOpname = normalizeStockOpname(imported.stockOpname);
     appState = imported;
     state = appState.menus.find((menu) => menu.id === appState.activeMenuId);
     syncFields();
     renderIngredients();
     renderMaster();
+    renderStock();
     calculate();
     window.alert("Backup berhasil diimport.");
   } catch {
@@ -1403,15 +1504,13 @@ importFile.addEventListener("change", async () => {
 document.querySelector("#clearAllButton").addEventListener("click", () => {
   const confirmed = window.confirm(
     "Kosongkan semua data kalkulator di browser ini?\n\n" +
-    "Semua menu, bahan per porsi, master bahan, harga kompetitor, dan data simulasi menu akan dihapus dan kalkulator mulai dari nol.\n\n" +
+    "Semua menu, bahan per porsi, master bahan, stock opname, harga kompetitor, dan data simulasi menu akan dihapus dan kalkulator mulai dari nol.\n\n" +
     "Sebaiknya klik Export backup dulu kalau data ini masih mungkin diperlukan.\n\n" +
     "Pengaturan sync Google Sheets (URL dan token) tidak ikut terhapus. Spreadsheet juga tidak ikut dikosongkan oleh tombol ini."
   );
   if (!confirmed) return;
 
-  suppressAutoSync = true;
   try {
-    window.clearTimeout(autoSyncTimer);
     window.clearTimeout(window.__menuAutoTimer);
     appState = emptyAppState();
     state = appState.menus[0];
@@ -1420,11 +1519,10 @@ document.querySelector("#clearAllButton").addEventListener("click", () => {
     syncFields();
     renderIngredients();
     renderMaster();
+    renderStock();
     calculate();
-    setSyncStatus("Data kalkulator di browser ini sudah dikosongkan. Spreadsheet tidak ikut dikosongkan, dan pengosongan ini tidak dikirim otomatis ke spreadsheet.");
-  } finally {
-    suppressAutoSync = false;
-  }
+    setSyncStatus("Data kalkulator di browser ini sudah dikosongkan. Spreadsheet tidak ikut dikosongkan.");
+  } finally {}
 });
 
 const SYNC_SETTINGS_KEY = "kalkulator-hpp-cafe-sync-settings-v1";
@@ -1432,10 +1530,7 @@ const syncEndpointInput = document.querySelector("#syncEndpoint");
 const syncTokenInput = document.querySelector("#syncToken");
 const syncStatus = document.querySelector("#syncStatus");
 const syncStatusBottom = document.querySelector("#syncStatusBottom");
-const autoSyncToggle = document.querySelector("#autoSyncToggle");
-let autoSyncTimer = null;
 let syncInProgress = false;
-let calculatorReady = false;
 
 function setSyncStatus(message) {
   syncStatus.textContent = message;
@@ -1447,7 +1542,6 @@ function loadSyncSettings() {
     const saved = JSON.parse(localStorage.getItem(SYNC_SETTINGS_KEY)) || {};
     syncEndpointInput.value = saved.endpoint || "";
     syncTokenInput.value = saved.token || "";
-    autoSyncToggle.checked = Boolean(saved.autoSync);
     if (saved.lastSyncedAt) {
       setSyncStatus(`Terakhir sinkron: ${new Date(saved.lastSyncedAt).toLocaleString("id-ID")}.`);
     }
@@ -1462,7 +1556,6 @@ function saveSyncSettings(extra = {}) {
     ...current,
     endpoint: syncEndpointInput.value.trim(),
     token: syncTokenInput.value.trim(),
-    autoSync: autoSyncToggle.checked,
     ...extra
   }));
 }
@@ -1548,20 +1641,50 @@ async function syncToGoogleSheets() {
   }
 }
 
-function scheduleAutoSync() {
-  if (suppressAutoSync || !calculatorReady || !autoSyncToggle.checked || !syncEndpointInput.value.trim() || !syncTokenInput.value.trim()) return;
-  window.clearTimeout(autoSyncTimer);
-  setSyncStatus("Ada perubahan. Sinkron otomatis sebentar lagi...");
-  autoSyncTimer = window.setTimeout(syncToGoogleSheets, 2500);
-}
-
 document.querySelector("#syncSheetsButton").addEventListener("click", syncToGoogleSheets);
 document.querySelector("#syncSheetsButtonBottom").addEventListener("click", syncToGoogleSheets);
-autoSyncToggle.addEventListener("change", () => {
-  saveSyncSettings();
-  if (autoSyncToggle.checked) scheduleAutoSync();
-  else setSyncStatus("Sinkron otomatis mati. Klik Input ke Spreadsheet setelah selesai input.");
-});
+function setStockSyncStatus(message) {
+  const el = document.querySelector("#stockSyncStatus");
+  if (el) el.textContent = message;
+}
+function buildStockSyncPayload() {
+  appState.stockOpname = normalizeStockOpname(appState.stockOpname);
+  return {
+    action: "syncStockOpname",
+    token: syncTokenInput.value.trim(),
+    date: appState.stockOpname.date,
+    rows: appState.stockOpname.rows.filter((row) => row.name.trim()).map((row) => {
+      const master = findMasterByName(row.name);
+      return {
+        name: row.name.trim(), unit: normalizeBaseUnit(row.unit),
+        openingStock: numberValue(row.openingStock), incomingStock: numberValue(row.incomingStock),
+        usedStock: numberValue(row.usedStock), wasteStock: numberValue(row.wasteStock),
+        physicalStock: numberValue(row.physicalStock), note: row.note || "",
+        unitPrice: master ? effectiveUnitPrice(master) : 0,
+        stockMinimum: master ? undefined : undefined
+      };
+    })
+  };
+}
+async function syncStockToGoogleSheets() {
+  if (syncInProgress) return;
+  const payload = buildStockSyncPayload();
+  if (!payload.rows.length) { setStockSyncStatus("Belum ada bahan stok yang diisi."); return; }
+  syncInProgress = true;
+  const button = document.querySelector("#syncStockButton");
+  if (button) button.disabled = true;
+  setStockSyncStatus("Mengirim stock opname ke Google Sheets...");
+  try {
+    const data = await postToAppsScript(payload);
+    setStockSyncStatus(`Berhasil input stock opname ke spreadsheet: ${data.stockCount} bahan tanggal ${payload.date} pada ${new Date().toLocaleString("id-ID")}.`);
+  } catch (error) {
+    setStockSyncStatus(`Gagal input stock opname: ${error.message}`);
+  } finally {
+    syncInProgress = false;
+    if (button) button.disabled = false;
+  }
+}
+document.querySelector("#syncStockButton").addEventListener("click", syncStockToGoogleSheets);
 
 document.querySelector("#pullPricesButton").addEventListener("click", async (event) => {
   const button = event.currentTarget;
@@ -1599,5 +1722,5 @@ loadSyncSettings();
 syncFields();
 renderIngredients();
 renderMaster();
+renderStock();
 calculate();
-calculatorReady = true;

@@ -22,7 +22,8 @@ Website sederhana untuk menghitung Harga Pokok Penjualan (HPP) menu cafe per por
 - Master bahan: harga pasar dipakai bersama dan perubahan harga memperbarui semua menu terkait
 - Export/import backup JSON untuk pindah device
 - Tombol **Kosongkan semua** untuk menghapus semua menu, bahan, master bahan, harga kompetitor, dan data simulasi dari browser setelah konfirmasi; pengaturan sync Google Sheets tetap tersimpan dan spreadsheet tidak ikut dikosongkan atau dikirimi data kosong secara otomatis
-- Sinkron ke Google Sheets Template Closing Cafe Harian lewat Apps Script (`google-apps-script.gs`)
+- Master bahan (daftar harga) dan Stock Opname (stok di toko) terpisah, masing-masing dengan tombol input sendiri ke spreadsheet
+- Sinkron ke Google Sheets Template Closing Cafe Harian lewat Apps Script (`google-apps-script.gs`), murni manual: data hanya masuk setelah klik tombol Input Menu atau Input Stock Opname, tidak ada sinkron otomatis saat mengetik
 
 ## Cara menjalankan
 
@@ -64,7 +65,7 @@ Budomari adalah persentase bahan yang benar-benar terpakai setelah dibersihkan, 
 3. Paste isi `google-apps-script.gs`, lalu ganti `SYNC_TOKEN` dengan token rahasia.
 4. Deploy sebagai **Web app**, Execute as **Me**, Who has access **Anyone**.
 5. Copy URL `/exec` dan token yang sama ke bagian Google Sheets di kalkulator.
-6. Klik **Sinkron ke Google Sheets**.
+6. Klik **Input Menu ke Spreadsheet** untuk menu/HPP, atau **Input Stock Opname ke Spreadsheet** untuk stok.
 
 Sinkronisasi mengisi `Master_Bahan` dan tab gabungan `HPP` dengan cara upsert. Tab `HPP` berisi satu tabel Modal Bahan Baku per menu (bahan, quantity, unit, harga kemasan, budomari, harga aktual kemasan, isi kemasan, biaya dengan/tanpa budomari, total, recipe portion yield, portion cost, theoretical food cost %, theoretical selling price, dan current selling price), plus ringkasan menu untuk lookup Penjualan. Bila Harga jual per porsi di kalkulator diisi lebih dari 0, nilai itu dikirim sebagai `sellingPrice` dan menjadi Current Selling Price di tab `HPP`. Bila kolomnya kosong/0, kalkulator mengirim `sellingPrice: null` dan Apps Script mempertahankan Current Selling Price yang sudah ada di tab `HPP` (menu baru mulai dari 0), jadi harga lama tidak tertimpa 0. Menu nama sama diperbarui, menu baru ditambahkan di bawah, menu lama yang tidak dikirim tetap dipertahankan. Stok minimum, supplier, dan catatan master bahan dipertahankan berdasarkan nama bahan.
 
@@ -79,3 +80,8 @@ Satuan bahan per porsi hanya **gr**, **ml**, atau **pcs**. Contoh isi kemasan:
 - Dipakai `30 ml`, kemasan `1 botol` dengan isi bersih `600 ml`, harga Rp12.000 → biaya Rp600/porsi.
 
 Saat sinkron ke Google Sheets, satuan yang dikirim selalu satuan dasar **gr/ml/pcs** dan harga per satuan dasar sudah termasuk konversi kemasan serta budomari.
+
+
+## Stock Opname
+
+Bagian **Stock Opname** mencatat stok bahan di toko pada tanggal tertentu: stok awal, barang masuk, terpakai, waste/rusak, dan stok fisik. Stok seharusnya dan selisih dihitung di kalkulator. Klik **Input Stock Opname ke Spreadsheet** untuk mengirimnya ke tab `Stok_Harian` dengan upsert per tanggal+bahan; tanggal lain tidak dihapus. Semua sinkron murni manual, tidak ada sinkron otomatis.

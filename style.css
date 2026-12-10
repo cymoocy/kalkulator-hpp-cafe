@@ -244,6 +244,8 @@ button:disabled { opacity: .55; cursor: wait; }
   padding: 16px 34px;
   border-radius: 999px;
 }
+.stock-table { min-width: 1180px; }
+.stock-wrap { margin-bottom: 16px; }
 .auto-sync-toggle {
   display: inline-flex;
   align-items: center;

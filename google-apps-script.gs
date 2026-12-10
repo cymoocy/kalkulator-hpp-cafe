@@ -7,6 +7,7 @@
 const SYNC_TOKEN = "GANTI_DENGAN_TOKEN_RAHASIA";
 const MASTER_SHEET = "Master_Bahan";
 const HPP_SHEET = "HPP";
+const STOCK_SHEET = "Stok_Harian";
 const MAX_ROWS = 1000;
 const HPP_HEADERS = ["Bahan", "Quantity", "Unit", "Harga Kemasan", "Budomari", "Harga Aktual Kemasan", "Isi Kemasan", "Biaya Bahan (Budomari)", "Biaya Tanpa Budomari"];
 
@@ -17,6 +18,7 @@ function doPost(e) {
     const payload = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     if (!payload.token || payload.token !== SYNC_TOKEN) return jsonResponse({ ok: false, error: "Token sinkron salah." });
     if (payload.action === "pullPrices") return pullPrices();
+    if (payload.action === "syncStockOpname") return syncStockOpname(payload);
     if (payload.action !== "sync") return jsonResponse({ ok: false, error: "Action tidak dikenal." });
     return syncCalculator(payload);
   } catch (error) {
@@ -191,6 +193,46 @@ function formatHppSheet(sheet, rowCount, blocks) {
     sheet.getRange(foodRow, 8, 1, 2).setNumberFormat('0.0%');
     fr = fr + 2 + block.ingredients.length + 7;
   });
+}
+
+function syncStockOpname(payload) {
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const sheet = ss.getSheetByName(STOCK_SHEET);
+    if (!sheet) throw new Error("Tab Stok_Harian tidak ditemukan.");
+    const date = String(payload.date || "");
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(date)) throw new Error("Tanggal stock opname tidak valid.");
+    const rows = Array.isArray(payload.rows) ? payload.rows.filter(function(r) { return r && r.name; }) : [];
+    const values = sheet.getDataRange().getValues();
+    const rowIndex = {};
+    for (let i = 1; i < values.length; i++) {
+      const d = values[i][0] instanceof Date ? Utilities.formatDate(values[i][0], ss.getSpreadsheetTimeZone(), "yyyy-MM-dd") : String(values[i][0] || "").slice(0, 10);
+      if (d && values[i][1]) rowIndex[d + "|" + normalizeName(values[i][1])] = i + 1;
+    }
+    let nextRow = Math.max(sheet.getLastRow() + 1, 2);
+    rows.forEach(function(item) {
+      const key = date + "|" + normalizeName(item.name);
+      const r = rowIndex[key] || nextRow++;
+      const unitPrice = Number(item.unitPrice || 0);
+      // A-G input, H-M rumus turunan, N catatan. Upsert per tanggal+bahan.
+      sheet.getRange(r, 1, 1, 14).setValues([[
+        new Date(date + "T00:00:00"), item.name, item.unit || "gr",
+        Number(item.openingStock || 0), Number(item.incomingStock || 0),
+        Number(item.usedStock || 0), Number(item.wasteStock || 0),
+        "=IF(B" + r + "=\"\";\"\";D" + r + "+E" + r + "-F" + r + "-G" + r + ")",
+        Number(item.physicalStock || 0),
+        "=IF(OR(B" + r + "=\"\";I" + r + "=\"\");\"\";I" + r + "-H" + r + ")",
+        "=IF(J" + r + "=\"\";\"\";J" + r + "*IFERROR(VLOOKUP(B" + r + ";Master_Bahan!$B:$D;3;FALSE);" + unitPrice + "))",
+        "=IF(J" + r + "=\"\";\"\";IF(J" + r + "=0;\"OK\";IF(J" + r + "<0;\"Kurang\";\"Lebih\")))",
+        "=IF(OR(B" + r + "=\"\";I" + r + "=\"\");\"\";IF(I" + r + "<=IFERROR(VLOOKUP(B" + r + ";Master_Bahan!$B:$E;4;FALSE);0);\"Ya\";\"Tidak\"))",
+        item.note || ""
+      ]]);
+      rowIndex[key] = r;
+    });
+    SpreadsheetApp.flush();
+    return jsonResponse({ ok: true, stockCount: rows.length, date: date, syncedAt: new Date().toISOString() });
+  } finally { lock.releaseLock(); }
 }
 
 function pullPrices() {
