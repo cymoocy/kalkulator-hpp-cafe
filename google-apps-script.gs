@@ -114,7 +114,7 @@ function parseHppBlocks(sheet) {
 
 function writeHppSheet(sheet, blocks) {
   sheet.clear();
-  const rows = [["HPP - Modal Bahan Baku per Menu", "", "", "", "", "", "", "", "", "", "Menu", "Current Selling Price", "Portion Cost"]];
+  const rows = [["HPP - Modal Bahan Baku per Menu", "", "", "", "", "", "", "", ""]];
   const summaryRows = [];
   blocks.forEach(function(block) {
     const titleRow = rows.length + 1;
@@ -149,6 +149,7 @@ function writeHppSheet(sheet, blocks) {
     summaryRows.push([block.name, "=H" + currentRow, "=H" + portionRow]);
   });
   sheet.getRange(1, 1, rows.length, 9).setValues(rows);
+  sheet.getRange(1, 11, 1, 3).setValues([["Menu", "Current Selling Price", "Portion Cost"]]);
   if (summaryRows.length) sheet.getRange(2, 11, summaryRows.length, 3).setValues(summaryRows);
   formatHppSheet(sheet, rows.length, blocks);
 }
@@ -182,6 +183,14 @@ function formatHppSheet(sheet, rowCount, blocks) {
   sheet.getRange(2, 4, Math.max(rowCount - 1, 1), 3).setNumberFormat('#,##0');
   sheet.getRange(2, 8, Math.max(rowCount - 1, 1), 2).setNumberFormat('#,##0');
   sheet.getRange(2, 12, Math.max(rowCount - 1, 1), 2).setNumberFormat('#,##0');
+  // Theoretical Food Cost % disimpan sebagai desimal (0,37 = 37%),
+  // jadi formatnya harus persen, bukan #,##0 yang menampilkannya sebagai 0.
+  let fr = 2;
+  blocks.forEach(function(block) {
+    const foodRow = fr + 2 + block.ingredients.length + 3;
+    sheet.getRange(foodRow, 8, 1, 2).setNumberFormat('0.0%');
+    fr = fr + 2 + block.ingredients.length + 7;
+  });
 }
 
 function pullPrices() {
