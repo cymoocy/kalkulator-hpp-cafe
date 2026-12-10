@@ -16,6 +16,7 @@ Website sederhana untuk menghitung Harga Pokok Penjualan (HPP) menu cafe per por
 - Multi-menu: simpan, duplikat, dan pindah antar-menu cafe
 - Master bahan: harga pasar dipakai bersama dan perubahan harga memperbarui semua menu terkait
 - Export/import backup JSON untuk pindah device
+- Sinkron ke Google Sheets Template Closing Cafe Harian lewat Apps Script (`google-apps-script.gs`)
 
 ## Cara menjalankan
 
@@ -36,3 +37,15 @@ Contoh Kopi Susu memakai harga jual Rp18.000 dan menghasilkan HPP Rp7.720 sebelu
 ## Budomari
 
 Budomari adalah persentase bahan yang benar-benar terpakai setelah dibersihkan, dipotong, atau dimasak. Contohnya, ayam 1 kg yang setelah dibersihkan tersisa 800 gram memiliki budomari 80%. Kalkulator membagi isi kemasan dengan budomari tersebut agar biaya bahan bersih per porsi lebih akurat. Pilih Non-budomari untuk bahan yang seluruhnya terpakai; kolom persentase budomari akan nonaktif dan biaya dihitung normal.
+
+
+## Sinkron ke Google Sheets
+
+1. Buka spreadsheet **Template Closing Cafe Harian**.
+2. Pilih **Extensions > Apps Script**.
+3. Paste isi `google-apps-script.gs`, lalu ganti `SYNC_TOKEN` dengan token rahasia.
+4. Deploy sebagai **Web app**, Execute as **Me**, Who has access **Anyone**.
+5. Copy URL `/exec` dan token yang sama ke bagian Google Sheets di kalkulator.
+6. Klik **Sinkron ke Google Sheets**.
+
+Sinkronisasi mengisi `Master_Bahan`, `Resep_Detail`, dan `Menu_HPP`. Stok minimum, supplier, dan catatan master bahan yang sudah ada dipertahankan berdasarkan nama bahan. Baris contoh `CONTOH - ...` diganti data kalkulator.

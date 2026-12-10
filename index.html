@@ -31,6 +31,27 @@
     </div>
   </section>
 
+  <section class="card sync-card">
+    <div>
+      <p class="eyebrow">Google Sheets</p>
+      <h2>Sinkron ke Template Closing Cafe Harian</h2>
+      <p>Master bahan masuk ke tab Master_Bahan, resep ke Resep_Detail, dan harga jual/HPP ke Menu_HPP. URL dan token sinkron hanya tersimpan di browser ini.</p>
+    </div>
+    <div class="sync-grid">
+      <label>URL Web App Apps Script
+        <input id="syncEndpoint" type="url" placeholder="https://script.google.com/macros/s/.../exec">
+      </label>
+      <label>Token sinkron
+        <input id="syncToken" type="password" autocomplete="off" placeholder="Token dari Apps Script">
+      </label>
+      <div class="sync-actions">
+        <button id="syncSheetsButton" type="button">Sinkron ke Google Sheets</button>
+        <button id="pullPricesButton" class="ghost" type="button">Ambil harga dari Sheets</button>
+      </div>
+    </div>
+    <p id="syncStatus" class="recipe-status">Belum sinkron di browser ini.</p>
+  </section>
+
   <main class="layout">
     <section class="card">
       <h2>1. Menu</h2>

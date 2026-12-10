@@ -903,6 +903,145 @@ importFile.addEventListener("change", async () => {
   }
 });
 
+
+const SYNC_SETTINGS_KEY = "kalkulator-hpp-cafe-sync-settings-v1";
+const syncEndpointInput = document.querySelector("#syncEndpoint");
+const syncTokenInput = document.querySelector("#syncToken");
+const syncStatus = document.querySelector("#syncStatus");
+
+function loadSyncSettings() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(SYNC_SETTINGS_KEY)) || {};
+    syncEndpointInput.value = saved.endpoint || "";
+    syncTokenInput.value = saved.token || "";
+    if (saved.lastSyncedAt) {
+      syncStatus.textContent = `Terakhir sinkron: ${new Date(saved.lastSyncedAt).toLocaleString("id-ID")}.`;
+    }
+  } catch {}
+}
+
+function saveSyncSettings(extra = {}) {
+  const current = (() => {
+    try { return JSON.parse(localStorage.getItem(SYNC_SETTINGS_KEY)) || {}; } catch { return {}; }
+  })();
+  localStorage.setItem(SYNC_SETTINGS_KEY, JSON.stringify({
+    ...current,
+    endpoint: syncEndpointInput.value.trim(),
+    token: syncTokenInput.value.trim(),
+    ...extra
+  }));
+}
+
+function effectiveUnitPrice(master) {
+  const packSize = numberValue(master.packSize) || 1;
+  const budomari = master.useBudomari ? Math.min(numberValue(master.budomari ?? 100), 100) : 100;
+  if (!budomari) return 0;
+  return numberValue(master.packPrice) / (packSize * budomari / 100);
+}
+
+function buildSyncPayload() {
+  const masters = appState.masterIngredients.map((master) => ({
+    name: master.name,
+    unit: master.unit,
+    unitPrice: effectiveUnitPrice(master),
+    packSize: master.packSize,
+    packPrice: master.packPrice,
+    budomari: master.budomari ?? 100,
+    useBudomari: Boolean(master.useBudomari)
+  }));
+  const menus = appState.menus.map((menu) => {
+    const result = computeMenu(menu);
+    return {
+      name: menu.menuName,
+      sellingPrice: numberValue(menu.sellingPrice),
+      ingredients: menu.ingredients.map((ingredient) => ({
+        name: ingredient.name,
+        used: numberValue(ingredient.used),
+        unit: ingredient.unit
+      })),
+      wasteCost: result.waste,
+      otherCost: numberValue(menu.otherCost)
+    };
+  });
+  menus.forEach((menu) => {
+    if (menu.wasteCost > 0) {
+      const name = `Cadangan waste - ${menu.name}`;
+      masters.push({ name, unit: "porsi", unitPrice: menu.wasteCost, packSize: 1, packPrice: menu.wasteCost, budomari: 100, useBudomari: false });
+      menu.ingredients.push({ name, used: 1, unit: "porsi" });
+    }
+    if (menu.otherCost > 0) {
+      const name = `Biaya lain - ${menu.name}`;
+      masters.push({ name, unit: "porsi", unitPrice: menu.otherCost, packSize: 1, packPrice: menu.otherCost, budomari: 100, useBudomari: false });
+      menu.ingredients.push({ name, used: 1, unit: "porsi" });
+    }
+  });
+  return { action: "sync", token: syncTokenInput.value.trim(), masterIngredients: masters, menus };
+}
+
+async function postToAppsScript(payload) {
+  const endpoint = syncEndpointInput.value.trim();
+  if (!endpoint || !payload.token) throw new Error("URL Web App dan token sinkron wajib diisi.");
+  saveSyncSettings();
+  const response = await fetch(endpoint, {
+    method: "POST",
+    headers: { "Content-Type": "text/plain;charset=utf-8" },
+    body: JSON.stringify(payload)
+  });
+  const text = await response.text();
+  let data;
+  try { data = JSON.parse(text); } catch { throw new Error("Respons Apps Script tidak bisa dibaca. Cek URL deployment dan izin aksesnya."); }
+  if (!response.ok || !data.ok) throw new Error(data.error || "Sinkronisasi gagal.");
+  return data;
+}
+
+document.querySelector("#syncSheetsButton").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  syncStatus.textContent = "Mengirim master bahan, resep, dan menu ke Google Sheets...";
+  try {
+    const data = await postToAppsScript(buildSyncPayload());
+    const lastSyncedAt = new Date().toISOString();
+    saveSyncSettings({ lastSyncedAt });
+    syncStatus.textContent = `Berhasil sinkron ${data.menuCount} menu, ${data.recipeCount} baris resep, dan ${data.masterCount} master bahan pada ${new Date(lastSyncedAt).toLocaleString("id-ID")}.`;
+  } catch (error) {
+    syncStatus.textContent = `Gagal sinkron: ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+document.querySelector("#pullPricesButton").addEventListener("click", async (event) => {
+  const button = event.currentTarget;
+  button.disabled = true;
+  syncStatus.textContent = "Mengambil harga master bahan dari Google Sheets...";
+  try {
+    const data = await postToAppsScript({ action: "pullPrices", token: syncTokenInput.value.trim() });
+    let updated = 0;
+    (data.masterIngredients || []).forEach((remote) => {
+      const master = findMasterByName(remote.name);
+      if (!master) return;
+      const packSize = numberValue(master.packSize) || 1;
+      const budomari = master.useBudomari ? Math.min(numberValue(master.budomari ?? 100), 100) : 100;
+      master.packPrice = numberValue(remote.unitPrice) * packSize * budomari / 100;
+      master.updatedAt = new Date().toISOString();
+      applyMasterToIngredients(master);
+      updated += 1;
+    });
+    renderIngredients();
+    renderMaster();
+    calculate();
+    syncStatus.textContent = `Harga ${updated} bahan berhasil diperbarui dari Google Sheets.`;
+  } catch (error) {
+    syncStatus.textContent = `Gagal mengambil harga: ${error.message}`;
+  } finally {
+    button.disabled = false;
+  }
+});
+
+[syncEndpointInput, syncTokenInput].forEach((input) => input.addEventListener("input", () => saveSyncSettings()));
+loadSyncSettings();
+
+
 syncFields();
 renderIngredients();
 renderMaster();
