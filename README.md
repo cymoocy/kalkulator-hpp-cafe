@@ -18,6 +18,7 @@ Website sederhana untuk menghitung Harga Pokok Penjualan (HPP) menu cafe per por
 - Multi-menu: simpan, duplikat, dan pindah antar-menu cafe
 - Master bahan: harga pasar dipakai bersama dan perubahan harga memperbarui semua menu terkait
 - Export/import backup JSON untuk pindah device
+- Tombol **Kosongkan semua** untuk menghapus semua menu, bahan, master bahan, harga kompetitor, dan data simulasi dari browser setelah konfirmasi; pengaturan sync Google Sheets tetap tersimpan dan spreadsheet tidak ikut dikosongkan atau dikirimi data kosong secara otomatis
 - Sinkron ke Google Sheets Template Closing Cafe Harian lewat Apps Script (`google-apps-script.gs`)
 
 ## Cara menjalankan

@@ -519,6 +519,33 @@ function normalizeMenu(menu) {
   return normalized;
 }
 
+function emptyMenuState() {
+  return {
+    id: uid("menu"),
+    menuName: "",
+    sellingPrice: 0,
+    targetMargin: 60,
+    otherCost: 0,
+    wastePercent: 0,
+    fixedDailyCost: 0,
+    portionsPerDay: 0,
+    competitorLow: 0,
+    competitorAvg: 0,
+    competitorHigh: 0,
+    autoRecipeKey: null,
+    ingredients: []
+  };
+}
+
+function emptyAppState() {
+  const menu = emptyMenuState();
+  return {
+    menus: [menu],
+    activeMenuId: menu.id,
+    masterIngredients: []
+  };
+}
+
 function masterFromIngredient(ingredient) {
   return {
     id: ingredient.masterId || uid("bahan"),
@@ -575,6 +602,7 @@ function loadAppState() {
 }
 
 let appState = loadAppState();
+let suppressAutoSync = false;
 let state = appState.menus.find((menu) => menu.id === appState.activeMenuId) || appState.menus[0];
 
 function saveAppState() {
@@ -1151,6 +1179,33 @@ importFile.addEventListener("change", async () => {
 });
 
 
+document.querySelector("#clearAllButton").addEventListener("click", () => {
+  const confirmed = window.confirm(
+    "Kosongkan semua data kalkulator di browser ini?\n\n" +
+    "Semua menu, bahan per porsi, master bahan, harga kompetitor, dan data simulasi menu akan dihapus dan kalkulator mulai dari nol.\n\n" +
+    "Sebaiknya klik Export backup dulu kalau data ini masih mungkin diperlukan.\n\n" +
+    "Pengaturan sync Google Sheets (URL dan token) tidak ikut terhapus. Spreadsheet juga tidak ikut dikosongkan oleh tombol ini."
+  );
+  if (!confirmed) return;
+
+  suppressAutoSync = true;
+  try {
+    window.clearTimeout(autoSyncTimer);
+    window.clearTimeout(window.__menuAutoTimer);
+    appState = emptyAppState();
+    state = appState.menus[0];
+    localStorage.removeItem(STORAGE_KEY);
+    saveAppState();
+    syncFields();
+    renderIngredients();
+    renderMaster();
+    calculate();
+    setSyncStatus("Data kalkulator di browser ini sudah dikosongkan. Spreadsheet tidak ikut dikosongkan, dan pengosongan ini tidak dikirim otomatis ke spreadsheet.");
+  } finally {
+    suppressAutoSync = false;
+  }
+});
+
 const SYNC_SETTINGS_KEY = "kalkulator-hpp-cafe-sync-settings-v1";
 const syncEndpointInput = document.querySelector("#syncEndpoint");
 const syncTokenInput = document.querySelector("#syncToken");
@@ -1273,7 +1328,7 @@ async function syncToGoogleSheets() {
 }
 
 function scheduleAutoSync() {
-  if (!calculatorReady || !autoSyncToggle.checked || !syncEndpointInput.value.trim() || !syncTokenInput.value.trim()) return;
+  if (suppressAutoSync || !calculatorReady || !autoSyncToggle.checked || !syncEndpointInput.value.trim() || !syncTokenInput.value.trim()) return;
   window.clearTimeout(autoSyncTimer);
   setSyncStatus("Ada perubahan. Sinkron otomatis sebentar lagi...");
   autoSyncTimer = window.setTimeout(syncToGoogleSheets, 2500);
