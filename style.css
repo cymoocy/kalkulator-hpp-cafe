@@ -481,3 +481,9 @@ button.remove-ingredient:focus-visible {
   td.action-column { min-width: 96px; padding-right: 8px; }
   button.remove-ingredient { min-width: 82px; padding: 10px 8px; }
 }
+
+
+td input.invalid-input {
+  border-color: #f87171;
+  box-shadow: 0 0 0 3px rgba(248, 113, 113, 0.18);
+}

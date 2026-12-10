@@ -4,6 +4,7 @@ Website sederhana untuk menghitung Harga Pokok Penjualan (HPP) menu cafe per por
 
 ## Fitur
 
+- Kolom **Dipakai** menerima angka, desimal koma/titik, pecahan seperti `1/2`, `1/4`, `1/3`, campuran `1 1/2`, dan kata `setengah`, `seperempat`, `sepertiga`, `seperdelapan`, `tiga perempat`, atau `dua pertiga`; nilai desimalnya dipakai untuk HPP dan sinkronisasi spreadsheet
 - Tambah dan hapus bahan per menu lewat tombol **Hapus** di kanan tiap baris Bahan per porsi (menghapus dari menu aktif saja, Master bahan tetap aman)
 - Isi bahan dan bumbu otomatis mengikuti nama menu cafe yang diketik, termasuk menu gabungan seperti Ayam Bakar Madu atau Nasi Udang Saus Padang; harga kemasan tetap diisi manual sesuai harga pasar
 - Hitung biaya bahan dari isi dan harga kemasan

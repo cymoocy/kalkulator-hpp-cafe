@@ -417,6 +417,80 @@ function numberValue(value) {
   return Number.isFinite(number) && number > 0 ? number : 0;
 }
 
+const FRACTION_WORDS = {
+  "setengah": 1 / 2,
+  "seperdua": 1 / 2,
+  "seperempat": 1 / 4,
+  "sepertiga": 1 / 3,
+  "seperdelapan": 1 / 8,
+  "seperlima": 1 / 5,
+  "seperenam": 1 / 6,
+  "sepertujuh": 1 / 7,
+  "seperseembilan": 1 / 9,
+  "sepersepuluh": 1 / 10,
+  "tiga perempat": 3 / 4,
+  "dua pertiga": 2 / 3,
+  "satu setengah": 1.5,
+  "satu seperempat": 1.25,
+  "satu sepertiga": 1 + 1 / 3
+};
+
+function parseDecimalText(text) {
+  const cleaned = text.trim().replace(/\s+/g, "");
+  if (!/^(?:\d+(?:[.,]\d*)?|[.,]\d+)$/.test(cleaned)) return null;
+  const normalized = cleaned.includes(",")
+    ? cleaned.replace(/\./g, "").replace(",", ".")
+    : cleaned;
+  const number = Number(normalized);
+  return Number.isFinite(number) && number >= 0 ? number : null;
+}
+
+function parseQuantity(value) {
+  if (typeof value === "number") {
+    return Number.isFinite(value) && value >= 0 ? value : null;
+  }
+  if (typeof value !== "string") return null;
+
+  const text = value.trim().toLowerCase().replace(/([a-z])-(?=[a-z])/g, "$1 ").replace(/\s+/g, " ");
+  if (!text) return null;
+  if (Object.hasOwn(FRACTION_WORDS, text)) return FRACTION_WORDS[text];
+
+  const unicodeFractions = { "½": 1 / 2, "¼": 1 / 4, "¾": 3 / 4, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 1 / 8 };
+  const unicodeMatch = text.match(/^(\d+(?:[.,]\d+)?)?\s*([½¼¾⅓⅔⅛])$/);
+  if (unicodeMatch) {
+    const whole = unicodeMatch[1] ? parseDecimalText(unicodeMatch[1]) : 0;
+    return whole === null ? null : whole + unicodeFractions[unicodeMatch[2]];
+  }
+
+  const fractionMatch = text.match(/^(?:(\d+(?:[.,]\d+)?)\s+)?(\d+)\s*\/\s*(\d+)$/);
+  if (fractionMatch) {
+    const whole = fractionMatch[1] ? parseDecimalText(fractionMatch[1]) : 0;
+    const numerator = Number(fractionMatch[2]);
+    const denominator = Number(fractionMatch[3]);
+    if (whole === null || !denominator) return null;
+    return whole + numerator / denominator;
+  }
+
+  return parseDecimalText(text);
+}
+
+function quantityValue(value) {
+  const parsed = parseQuantity(value);
+  return parsed === null ? 0 : parsed;
+}
+
+function formatQuantity(value) {
+  const number = quantityValue(value);
+  if (!number) return "0";
+  return String(Number(number.toFixed(4))).replace(".", ",");
+}
+
+function quantityDisplay(ingredient) {
+  return typeof ingredient.usedText === "string" && ingredient.usedText.trim()
+    ? ingredient.usedText
+    : formatQuantity(ingredient.used);
+}
+
 function uid(prefix = "id") {
   return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 }
@@ -427,12 +501,21 @@ function normalizeMenu(menu) {
   normalized.competitorLow = numberValue(normalized.competitorLow);
   normalized.competitorAvg = numberValue(normalized.competitorAvg);
   normalized.competitorHigh = numberValue(normalized.competitorHigh);
-  normalized.ingredients = (Array.isArray(normalized.ingredients) ? normalized.ingredients : []).map((ingredient) => ({
-    budomari: 100,
-    useBudomari: Number(ingredient.budomari ?? 100) < 100,
-    masterId: null,
-    ...ingredient
-  }));
+  normalized.ingredients = (Array.isArray(normalized.ingredients) ? normalized.ingredients : []).map((ingredient) => {
+    const normalizedIngredient = {
+      budomari: 100,
+      useBudomari: Number(ingredient.budomari ?? 100) < 100,
+      masterId: null,
+      ...ingredient
+    };
+    const parsedUsed = parseQuantity(normalizedIngredient.usedText ?? normalizedIngredient.used);
+    normalizedIngredient.used = parsedUsed === null ? quantityValue(normalizedIngredient.used) : parsedUsed;
+    if (typeof normalizedIngredient.usedText !== "string" || parseQuantity(normalizedIngredient.usedText) === null) {
+      delete normalizedIngredient.usedText;
+    }
+    delete normalizedIngredient.usedInvalid;
+    return normalizedIngredient;
+  });
   return normalized;
 }
 
@@ -580,7 +663,7 @@ function ingredientCost(ingredient) {
   const budomari = ingredient.useBudomari ? Math.min(numberValue(ingredient.budomari ?? 100), 100) : 100;
   if (!packSize || !budomari) return 0;
   const usablePackSize = packSize * budomari / 100;
-  return numberValue(ingredient.used) / usablePackSize * numberValue(ingredient.packPrice);
+  return quantityValue(ingredient.used) / usablePackSize * numberValue(ingredient.packPrice);
 }
 
 function renderIngredients() {
@@ -591,7 +674,7 @@ function renderIngredients() {
   rows.innerHTML = state.ingredients.map((ingredient, index) => `
     <tr>
       <td><input data-index="${index}" data-key="name" type="text" value="${escapeHtml(ingredient.name)}"></td>
-      <td><input data-index="${index}" data-key="used" type="number" min="0" step="any" value="${ingredient.used}"></td>
+      <td><input data-index="${index}" data-key="used" type="text" inputmode="text" autocomplete="off" spellcheck="false" class="${ingredient.usedInvalid ? "invalid-input" : ""}" aria-invalid="${ingredient.usedInvalid ? "true" : "false"}" title="Bisa ditulis 1/2, 1/4, 1/3, 1 1/2, setengah, seperempat, atau sepertiga." placeholder="1/2" value="${escapeHtml(quantityDisplay(ingredient))}"></td>
       <td><input data-index="${index}" data-key="unit" type="text" value="${escapeHtml(ingredient.unit)}"></td>
       <td><input data-index="${index}" data-key="packSize" type="number" min="0" step="any" value="${ingredient.packSize}"></td>
       <td><input data-index="${index}" data-key="packPrice" type="number" min="0" step="100" value="${ingredient.packPrice}"></td>
@@ -848,6 +931,11 @@ rows.addEventListener("input", (event) => {
   if (key === "name") ingredient.masterId = null;
   if (key === "mode") {
     ingredient.useBudomari = input.value === "budomari";
+  } else if (key === "used") {
+    ingredient.usedText = input.value;
+    const parsed = parseQuantity(input.value);
+    ingredient.usedInvalid = parsed === null;
+    if (parsed !== null) ingredient.used = parsed;
   } else {
     ingredient[key] = ["name", "unit"].includes(key) ? input.value : numberValue(input.value);
   }
@@ -859,6 +947,27 @@ rows.addEventListener("input", (event) => {
   replacement.focus();
   if (replacement.setSelectionRange) {
     replacement.setSelectionRange(replacement.value.length, replacement.value.length);
+  }
+});
+
+rows.addEventListener("focusout", (event) => {
+  const input = event.target.closest('[data-index][data-key="used"]');
+  if (!input) return;
+  const ingredient = state.ingredients[Number(input.dataset.index)];
+  if (!ingredient) return;
+  const parsed = parseQuantity(input.value);
+  if (parsed === null) {
+    delete ingredient.usedText;
+    ingredient.usedInvalid = false;
+    renderIngredients();
+    calculate();
+  } else {
+    ingredient.used = parsed;
+    ingredient.usedText = input.value.trim();
+    ingredient.usedInvalid = false;
+    input.classList.remove("invalid-input");
+    input.setAttribute("aria-invalid", "false");
+    calculate();
   }
 });
 
@@ -1106,7 +1215,7 @@ function buildSyncPayload() {
       sellingPrice: numberValue(menu.sellingPrice),
       ingredients: menu.ingredients.map((ingredient) => ({
         name: ingredient.name,
-        used: numberValue(ingredient.used),
+        used: quantityValue(ingredient.used),
         unit: ingredient.unit
       })),
       wasteCost: result.waste,

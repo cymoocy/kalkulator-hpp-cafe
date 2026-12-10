@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kalkulator HPP Cafe</title>
-  <link rel="stylesheet" href="style.css?v=hapus-bahan-20261210">
+  <link rel="stylesheet" href="style.css?v=pecahan-dipakai-20261210">
 </head>
 <body>
   <header class="hero">
@@ -78,7 +78,7 @@
       <div class="section-title">
         <div>
           <h2>2. Bahan per porsi</h2>
-          <p>Isi jumlah bersih yang dipakai dan harga kemasan belinya. Bahan yang tidak perlu bisa dihapus dari menu ini dengan tombol <strong>Hapus</strong> di kanan tiap baris; bahan di Master bahan tidak ikut terhapus. Pilih Non-budomari untuk bahan yang seluruhnya terpakai. Pilih Budomari untuk bahan yang menyusut setelah dibersihkan/dipotong, lalu isi persentasenya, misalnya 80%.</p>
+          <p>Isi jumlah bersih yang dipakai dan harga kemasan belinya. Bahan yang tidak perlu bisa dihapus dari menu ini dengan tombol <strong>Hapus</strong> di kanan tiap baris; bahan di Master bahan tidak ikut terhapus. Kolom <strong>Dipakai</strong> bisa ditulis sebagai angka atau pecahan, misalnya <strong>1/2</strong>, <strong>1/4</strong>, <strong>1/3</strong>, <strong>1 1/2</strong>, <strong>setengah</strong>, <strong>seperempat</strong>, atau <strong>sepertiga</strong>. Pilih Non-budomari untuk bahan yang seluruhnya terpakai. Pilih Budomari untuk bahan yang menyusut setelah dibersihkan/dipotong, lalu isi persentasenya, misalnya 80%.</p>
         </div>
         <div class="ingredient-actions">
           <button id="autoRecipeButton" class="ghost" type="button">Isi bahan otomatis</button>
@@ -92,7 +92,7 @@
           <thead>
             <tr>
               <th>Bahan</th>
-              <th>Dipakai</th>
+              <th>Dipakai<br><small>1/2 · 1/4 · setengah</small></th>
               <th>Satuan</th>
               <th>Isi kemasan</th>
               <th>Harga kemasan (Rp)</th>
@@ -213,6 +213,6 @@
     <p id="syncStatusBottom" class="recipe-status">Belum sinkron di browser ini.</p>
   </section>
 
-  <script src="script.js?v=hapus-bahan-20261210"></script>
+  <script src="script.js?v=pecahan-dipakai-20261210"></script>
 </body>
 </html>
