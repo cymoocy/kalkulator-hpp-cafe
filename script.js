@@ -7,7 +7,6 @@ const exampleState = {
   sellingPrice: 18000,
   targetMargin: 60,
   fixedDailyCost: 300000,
-  portionsPerDay: 50,
   competitorLow: 0,
   competitorAvg: 0,
   competitorHigh: 0,
@@ -653,6 +652,7 @@ function normalizeMenu(menu) {
   // Bidang lama yang sudah dihapus dari UI: jangan sampai ikut menghitung/sync.
   normalized.otherCost = 0;
   normalized.wastePercent = 0;
+  delete normalized.portionsPerDay;
   normalized.competitorLow = numberValue(normalized.competitorLow);
   normalized.competitorAvg = numberValue(normalized.competitorAvg);
   normalized.competitorHigh = numberValue(normalized.competitorHigh);
@@ -681,7 +681,6 @@ function emptyMenuState() {
     sellingPrice: 0,
     targetMargin: 60,
     fixedDailyCost: 0,
-    portionsPerDay: 0,
     competitorLow: 0,
     competitorAvg: 0,
     competitorHigh: 0,
@@ -843,7 +842,6 @@ const fields = {
   sellingPrice: document.querySelector("#sellingPrice"),
   targetMargin: document.querySelector("#targetMargin"),
   fixedDailyCost: document.querySelector("#fixedDailyCost"),
-  portionsPerDay: document.querySelector("#portionsPerDay"),
   competitorLow: document.querySelector("#competitorLow"),
   competitorAvg: document.querySelector("#competitorAvg"),
   competitorHigh: document.querySelector("#competitorHigh")
@@ -1037,7 +1035,6 @@ function pricingMargins(menu) {
 
 function pricingOptions(menu, result) {
   const margins = pricingMargins(menu);
-  const portions = numberValue(menu.portionsPerDay);
   const fixed = numberValue(menu.fixedDailyCost);
   return [
     { key: "hemat", label: "Hemat", note: "Margin lebih rendah, harga lebih ramah buat pembeli.", targetMargin: margins.hemat },
@@ -1051,7 +1048,6 @@ function pricingOptions(menu, result) {
       price,
       margin,
       marginPercent: price ? margin / price * 100 : 0,
-      dailyNet: portions ? margin * portions - fixed : null,
       breakEven: margin > 0 ? Math.ceil(fixed / margin) : null
     };
   });
@@ -1082,7 +1078,6 @@ function renderPricing(result) {
       <p>${option.note}</p>
       <dl>
         <div><dt>Margin/porsi</dt><dd>${rupiah.format(option.margin)} (${option.marginPercent.toFixed(1).replace(".", ",")}%)</dd></div>
-        <div><dt>Laba bersih harian</dt><dd>${option.dailyNet === null ? "Isi perkiraan terjual dulu" : rupiah.format(option.dailyNet)}</dd></div>
         <div><dt>Titik impas</dt><dd>${option.breakEven === null ? "Tidak tercapai" : `${option.breakEven} porsi/hari`}</dd></div>
         ${competitorText(option.price)}
       </dl>
@@ -1309,7 +1304,6 @@ document.querySelector("#newMenuButton").addEventListener("click", () => {
     sellingPrice: 0,
     targetMargin: 60,
     fixedDailyCost: state.fixedDailyCost,
-    portionsPerDay: state.portionsPerDay,
     autoRecipeKey: null,
     ingredients: [{ name: "Bahan baru", used: 1, unit: "gr", packSize: 1, packUnit: "kg", packContentSize: 1000, packContentUnit: "gr", packPrice: 0, budomari: 100, useBudomari: false, masterId: null }]
   });
@@ -1529,12 +1523,10 @@ const SYNC_SETTINGS_KEY = "kalkulator-hpp-cafe-sync-settings-v1";
 const syncEndpointInput = document.querySelector("#syncEndpoint");
 const syncTokenInput = document.querySelector("#syncToken");
 const syncStatus = document.querySelector("#syncStatus");
-const syncStatusBottom = document.querySelector("#syncStatusBottom");
 let syncInProgress = false;
 
 function setSyncStatus(message) {
   syncStatus.textContent = message;
-  if (syncStatusBottom) syncStatusBottom.textContent = message;
 }
 
 function loadSyncSettings() {
@@ -1583,31 +1575,48 @@ function buildMasterPayload() {
   }));
 }
 
+function buildMenuPayload(menu) {
+  return {
+    name: menu.menuName,
+    sellingPrice: numberValue(menu.sellingPrice) > 0 ? numberValue(menu.sellingPrice) : null, // kosong/0 = pertahankan Current Selling Price di tab HPP
+    portionYield: 1,
+    foodCostPercent: Math.min(95, Math.max(1, 100 - numberValue(menu.targetMargin ?? 60))),
+    ingredients: menu.ingredients.map((ingredient) => {
+      const master = appState.masterIngredients.find((item) => item.id === ingredient.masterId)
+        || appState.masterIngredients.find((item) => normalizeMenuName(item.name) === normalizeMenuName(ingredient.name))
+        || ingredient;
+      const pack = packBaseSize(master);
+      return {
+        name: ingredient.name,
+        used: quantityValue(ingredient.used),
+        unit: normalizeBaseUnit(ingredient.unit),
+        packPrice: numberValue(master.packPrice),
+        packSize: pack.compatible ? pack.size : 0,
+        budomari: master.useBudomari ? Math.min(numberValue(master.budomari ?? 100), 100) / 100 : 1
+      };
+    })
+  };
+}
+
 function buildSyncPayload() {
-  const masters = buildMasterPayload();
-  const menus = appState.menus.map((menu) => {
-    return {
-      name: menu.menuName,
-      sellingPrice: numberValue(menu.sellingPrice) > 0 ? numberValue(menu.sellingPrice) : null, // kosong/0 = pertahankan Current Selling Price di tab HPP
-      portionYield: 1,
-      foodCostPercent: Math.min(95, Math.max(1, 100 - numberValue(menu.targetMargin ?? 60))),
-      ingredients: menu.ingredients.map((ingredient) => {
-        const master = appState.masterIngredients.find((item) => item.id === ingredient.masterId)
-          || appState.masterIngredients.find((item) => normalizeMenuName(item.name) === normalizeMenuName(ingredient.name))
-          || ingredient;
-        const pack = packBaseSize(master);
-        return {
-          name: ingredient.name,
-          used: quantityValue(ingredient.used),
-          unit: normalizeBaseUnit(ingredient.unit),
-          packPrice: numberValue(master.packPrice),
-          packSize: pack.compatible ? pack.size : 0,
-          budomari: master.useBudomari ? Math.min(numberValue(master.budomari ?? 100), 100) / 100 : 1
-        };
-      })
-    };
-  });
-  return { action: "sync", token: syncTokenInput.value.trim(), masterIngredients: masters, menus };
+  return {
+    action: "sync",
+    token: syncTokenInput.value.trim(),
+    masterIngredients: buildMasterPayload(),
+    menus: appState.menus.map(buildMenuPayload)
+  };
+}
+
+function buildIngredientsSyncPayload() {
+  const menu = buildMenuPayload(state);
+  const ingredientNames = new Set(menu.ingredients.map((ingredient) => normalizeMenuName(ingredient.name)));
+  return {
+    action: "syncMenuIngredients",
+    token: syncTokenInput.value.trim(),
+    // Hanya master bahan yang dipakai menu aktif; master lain di spreadsheet tetap dipertahankan Apps Script.
+    masterIngredients: buildMasterPayload().filter((master) => ingredientNames.has(normalizeMenuName(master.name))),
+    menus: [menu]
+  };
 }
 
 async function postToAppsScript(payload) {
@@ -1629,7 +1638,7 @@ async function postToAppsScript(payload) {
 async function syncToGoogleSheets() {
   if (syncInProgress) return;
   syncInProgress = true;
-  const buttons = [document.querySelector("#syncSheetsButton"), document.querySelector("#syncSheetsButtonBottom")];
+  const buttons = [document.querySelector("#syncSheetsButton")];
   buttons.forEach((button) => { if (button) button.disabled = true; });
   setSyncStatus("Mengirim master bahan, resep, dan menu ke Google Sheets...");
   try {
@@ -1646,7 +1655,32 @@ async function syncToGoogleSheets() {
 }
 
 document.querySelector("#syncSheetsButton").addEventListener("click", syncToGoogleSheets);
-document.querySelector("#syncSheetsButtonBottom").addEventListener("click", syncToGoogleSheets);
+
+function setIngredientsSyncStatus(message) {
+  const el = document.querySelector("#ingredientsSyncStatus");
+  if (el) el.textContent = message;
+}
+
+async function syncIngredientsToGoogleSheets() {
+  if (syncInProgress) return;
+  if (!String(state.menuName || "").trim()) { setIngredientsSyncStatus("Isi nama menu dulu sebelum input bahan per porsi."); return; }
+  if (!state.ingredients.length) { setIngredientsSyncStatus("Belum ada bahan per porsi di menu aktif."); return; }
+  syncInProgress = true;
+  const button = document.querySelector("#syncIngredientsButton");
+  if (button) button.disabled = true;
+  setIngredientsSyncStatus(`Mengirim bahan per porsi menu ${state.menuName} ke Google Sheets...`);
+  try {
+    const data = await postToAppsScript(buildIngredientsSyncPayload());
+    const count = data.ingredientCount ?? state.ingredients.length;
+    setIngredientsSyncStatus(`Berhasil input bahan per porsi menu ${state.menuName}: ${count} bahan pada ${new Date().toLocaleString("id-ID")}.`);
+  } catch (error) {
+    setIngredientsSyncStatus(`Gagal input bahan per porsi: ${error.message}`);
+  } finally {
+    syncInProgress = false;
+    if (button) button.disabled = false;
+  }
+}
+document.querySelector("#syncIngredientsButton").addEventListener("click", syncIngredientsToGoogleSheets);
 
 function setMasterSyncStatus(message) {
   const el = document.querySelector("#masterSyncStatus");

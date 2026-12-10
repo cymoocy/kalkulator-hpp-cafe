@@ -20,6 +20,7 @@ function doPost(e) {
     if (payload.action === "pullPrices") return pullPrices();
     if (payload.action === "syncMasterIngredients") return syncMasterIngredients(payload);
     if (payload.action === "syncStockOpname") return syncStockOpname(payload);
+    if (payload.action === "syncMenuIngredients") return syncCalculator(payload);
     if (payload.action !== "sync") return jsonResponse({ ok: false, error: "Action tidak dikenal." });
     return syncCalculator(payload);
   } catch (error) {
@@ -70,6 +71,7 @@ function syncCalculator(payload) {
     writeHppSheet(hppSheet, blocks);
     SpreadsheetApp.flush();
     return jsonResponse({ ok: true, masterCount: masterRows.length,
+      ingredientCount: menus.reduce(function(n, m) { return n + ((m.ingredients || []).length); }, 0),
       recipeCount: blocks.reduce(function(n, b) { return n + b.ingredients.length; }, 0),
       menuCount: blocks.length, syncedAt: new Date().toISOString() });
   } finally { lock.releaseLock(); }

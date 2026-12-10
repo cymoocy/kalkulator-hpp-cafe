@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kalkulator HPP Cafe</title>
-  <link rel="stylesheet" href="style.css?v=master-button-spacing-20261211">
+  <link rel="stylesheet" href="style.css?v=bahan-per-porsi-20261211">
 </head>
 <body>
   <header class="hero">
@@ -100,14 +100,16 @@
         </table>
       </div>
 
+      <div class="sync-bottom-actions">
+        <button id="syncIngredientsButton" class="sync-big-button" type="button">Input Bahan per Porsi ke Spreadsheet</button>
+      </div>
+      <p id="ingredientsSyncStatus" class="recipe-status">Bahan per porsi menu aktif belum diinput ke spreadsheet dari browser ini.</p>
+
       <h2>3. Simulasi harian</h2>
       <div class="grid two">
         <label>Biaya tetap per hari (Rp)
           <input id="fixedDailyCost" class="money-input" type="text" inputmode="decimal" autocomplete="off" placeholder="300.000">
           <small>Sewa harian, gaji, internet, dan biaya tetap lain.</small>
-        </label>
-        <label>Perkiraan terjual per hari (porsi)
-          <input id="portionsPerDay" type="number" min="0" step="1">
         </label>
       </div>
       <p class="save-note">Data tersimpan otomatis di browser ini.</p>
@@ -154,7 +156,7 @@
     <p class="save-note">Harga kompetitor disimpan per menu. Kosongkan saja kalau belum survei; pilihan harga tetap dihitung dari HPP dan target margin.</p>
 
     <div id="pricingOptions" class="pricing-options"></div>
-    <p class="formula">Estimasi laba bersih harian dan titik impas memakai biaya tetap serta perkiraan porsi terjual dari Simulasi harian, dengan asumsi jumlah terjual tidak berubah di tiap pilihan harga.</p>
+    <p class="formula">Titik impas memakai biaya tetap dari Simulasi harian dibagi margin per porsi di tiap pilihan harga.</p>
   </section>
 
   <section class="card master-card">
@@ -218,18 +220,6 @@
     <p id="stockSyncStatus" class="recipe-status">Stock opname belum diinput ke spreadsheet dari browser ini.</p>
   </section>
 
-  <section class="card sync-bottom-card">
-    <div>
-      <p class="eyebrow">Selesai input?</p>
-      <h2>Input Menu ke Spreadsheet</h2>
-      <p>Setelah semua menu, bahan, dan harga selesai diisi, klik tombol ini. Sinkron murni manual, tidak ada data yang masuk sendiri saat kamu mengetik.</p>
-    </div>
-    <div class="sync-bottom-actions">
-      <button id="syncSheetsButtonBottom" class="sync-big-button" type="button">Input Menu ke Spreadsheet</button>
-    </div>
-    <p id="syncStatusBottom" class="recipe-status">Belum sinkron di browser ini.</p>
-  </section>
-
-  <script src="script.js?v=master-button-spacing-20261211"></script>
+  <script src="script.js?v=bahan-per-porsi-20261211"></script>
 </body>
 </html>
