@@ -9,10 +9,10 @@ const exampleState = {
   fixedDailyCost: 300000,
   portionsPerDay: 50,
   ingredients: [
-    { name: "Biji kopi", used: 18, unit: "gram", packSize: 1000, packPrice: 180000 },
-    { name: "Susu segar", used: 120, unit: "ml", packSize: 1000, packPrice: 22000 },
-    { name: "Gula aren cair", used: 20, unit: "ml", packSize: 1000, packPrice: 35000 },
-    { name: "Cup + tutup", used: 1, unit: "pcs", packSize: 1, packPrice: 1140 }
+    { name: "Biji kopi", used: 18, unit: "gram", packSize: 1000, packPrice: 180000, budomari: 100 },
+    { name: "Susu segar", used: 120, unit: "ml", packSize: 1000, packPrice: 22000, budomari: 100 },
+    { name: "Gula aren cair", used: 20, unit: "ml", packSize: 1000, packPrice: 35000, budomari: 100 },
+    { name: "Cup + tutup", used: 1, unit: "pcs", packSize: 1, packPrice: 1140, budomari: 100 }
   ]
 };
 
@@ -38,7 +38,9 @@ const rupiah = new Intl.NumberFormat("id-ID", {
 function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
-    return saved && Array.isArray(saved.ingredients) ? saved : structuredClone(exampleState);
+    if (!saved || !Array.isArray(saved.ingredients)) return structuredClone(exampleState);
+    saved.ingredients = saved.ingredients.map((ingredient) => ({ budomari: 100, ...ingredient }));
+    return saved;
   } catch {
     return structuredClone(exampleState);
   }
@@ -57,8 +59,10 @@ function escapeHtml(value) {
 
 function ingredientCost(ingredient) {
   const packSize = numberValue(ingredient.packSize);
-  if (!packSize) return 0;
-  return numberValue(ingredient.used) / packSize * numberValue(ingredient.packPrice);
+  const budomari = Math.min(numberValue(ingredient.budomari ?? 100), 100);
+  if (!packSize || !budomari) return 0;
+  const usablePackSize = packSize * budomari / 100;
+  return numberValue(ingredient.used) / usablePackSize * numberValue(ingredient.packPrice);
 }
 
 function renderIngredients() {
@@ -69,6 +73,7 @@ function renderIngredients() {
       <td><input data-index="${index}" data-key="unit" type="text" value="${escapeHtml(ingredient.unit)}"></td>
       <td><input data-index="${index}" data-key="packSize" type="number" min="0" step="any" value="${ingredient.packSize}"></td>
       <td><input data-index="${index}" data-key="packPrice" type="number" min="0" step="100" value="${ingredient.packPrice}"></td>
+      <td><input data-index="${index}" data-key="budomari" type="number" min="0" max="100" step="0.5" value="${ingredient.budomari ?? 100}" title="Opsional. 100% berarti seluruh bahan terpakai."></td>
       <td class="cost">${rupiah.format(ingredientCost(ingredient))}</td>
       <td><button class="remove" type="button" data-remove="${index}" aria-label="Hapus bahan">×</button></td>
     </tr>
@@ -160,7 +165,7 @@ rows.addEventListener("click", (event) => {
 });
 
 document.querySelector("#addIngredientButton").addEventListener("click", () => {
-  state.ingredients.push({ name: "Bahan baru", used: 1, unit: "pcs", packSize: 1, packPrice: 0 });
+  state.ingredients.push({ name: "Bahan baru", used: 1, unit: "pcs", packSize: 1, packPrice: 0, budomari: 100 });
   renderIngredients();
   calculate();
 });
