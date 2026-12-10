@@ -9,10 +9,10 @@ const exampleState = {
   fixedDailyCost: 300000,
   portionsPerDay: 50,
   ingredients: [
-    { name: "Biji kopi", used: 18, unit: "gram", packSize: 1000, packPrice: 180000, budomari: 100 },
-    { name: "Susu segar", used: 120, unit: "ml", packSize: 1000, packPrice: 22000, budomari: 100 },
-    { name: "Gula aren cair", used: 20, unit: "ml", packSize: 1000, packPrice: 35000, budomari: 100 },
-    { name: "Cup + tutup", used: 1, unit: "pcs", packSize: 1, packPrice: 1140, budomari: 100 }
+    { name: "Biji kopi", used: 18, unit: "gram", packSize: 1000, packPrice: 180000, budomari: 100, useBudomari: false },
+    { name: "Susu segar", used: 120, unit: "ml", packSize: 1000, packPrice: 22000, budomari: 100, useBudomari: false },
+    { name: "Gula aren cair", used: 20, unit: "ml", packSize: 1000, packPrice: 35000, budomari: 100, useBudomari: false },
+    { name: "Cup + tutup", used: 1, unit: "pcs", packSize: 1, packPrice: 1140, budomari: 100, useBudomari: false }
   ]
 };
 
@@ -39,7 +39,7 @@ function loadState() {
   try {
     const saved = JSON.parse(localStorage.getItem(STORAGE_KEY));
     if (!saved || !Array.isArray(saved.ingredients)) return structuredClone(exampleState);
-    saved.ingredients = saved.ingredients.map((ingredient) => ({ budomari: 100, ...ingredient }));
+    saved.ingredients = saved.ingredients.map((ingredient) => ({ budomari: 100, useBudomari: Number(ingredient.budomari ?? 100) < 100, ...ingredient }));
     return saved;
   } catch {
     return structuredClone(exampleState);
@@ -59,7 +59,7 @@ function escapeHtml(value) {
 
 function ingredientCost(ingredient) {
   const packSize = numberValue(ingredient.packSize);
-  const budomari = Math.min(numberValue(ingredient.budomari ?? 100), 100);
+  const budomari = ingredient.useBudomari ? Math.min(numberValue(ingredient.budomari ?? 100), 100) : 100;
   if (!packSize || !budomari) return 0;
   const usablePackSize = packSize * budomari / 100;
   return numberValue(ingredient.used) / usablePackSize * numberValue(ingredient.packPrice);
@@ -73,7 +73,13 @@ function renderIngredients() {
       <td><input data-index="${index}" data-key="unit" type="text" value="${escapeHtml(ingredient.unit)}"></td>
       <td><input data-index="${index}" data-key="packSize" type="number" min="0" step="any" value="${ingredient.packSize}"></td>
       <td><input data-index="${index}" data-key="packPrice" type="number" min="0" step="100" value="${ingredient.packPrice}"></td>
-      <td><input data-index="${index}" data-key="budomari" type="number" min="0" max="100" step="0.5" value="${ingredient.budomari ?? 100}" title="Opsional. 100% berarti seluruh bahan terpakai."></td>
+      <td>
+        <select data-index="${index}" data-key="mode" aria-label="Mode budomari ${escapeHtml(ingredient.name)}">
+          <option value="non-budomari" ${ingredient.useBudomari ? "" : "selected"}>Non-budomari</option>
+          <option value="budomari" ${ingredient.useBudomari ? "selected" : ""}>Budomari</option>
+        </select>
+      </td>
+      <td><input data-index="${index}" data-key="budomari" type="number" min="0" max="100" step="0.5" value="${ingredient.budomari ?? 100}" ${ingredient.useBudomari ? "" : "disabled"} title="Aktif hanya pada mode Budomari."></td>
       <td class="cost">${rupiah.format(ingredientCost(ingredient))}</td>
       <td><button class="remove" type="button" data-remove="${index}" aria-label="Hapus bahan">×</button></td>
     </tr>
@@ -144,16 +150,22 @@ Object.entries(fields).forEach(([key, input]) => {
 });
 
 rows.addEventListener("input", (event) => {
-  const input = event.target.closest("input[data-index]");
+  const input = event.target.closest("[data-index][data-key]");
   if (!input) return;
   const ingredient = state.ingredients[Number(input.dataset.index)];
   const key = input.dataset.key;
-  ingredient[key] = ["name", "unit"].includes(key) ? input.value : numberValue(input.value);
+  if (key === "mode") {
+    ingredient.useBudomari = input.value === "budomari";
+  } else {
+    ingredient[key] = ["name", "unit"].includes(key) ? input.value : numberValue(input.value);
+  }
   renderIngredients();
   calculate();
-  const replacement = rows.querySelector(`input[data-index="${input.dataset.index}"][data-key="${key}"]`);
+  const replacement = rows.querySelector(`[data-index="${input.dataset.index}"][data-key="${key}"]`);
   replacement.focus();
-  replacement.setSelectionRange(replacement.value.length, replacement.value.length);
+  if (replacement.setSelectionRange) {
+    replacement.setSelectionRange(replacement.value.length, replacement.value.length);
+  }
 });
 
 rows.addEventListener("click", (event) => {
@@ -165,7 +177,7 @@ rows.addEventListener("click", (event) => {
 });
 
 document.querySelector("#addIngredientButton").addEventListener("click", () => {
-  state.ingredients.push({ name: "Bahan baru", used: 1, unit: "pcs", packSize: 1, packPrice: 0, budomari: 100 });
+  state.ingredients.push({ name: "Bahan baru", used: 1, unit: "pcs", packSize: 1, packPrice: 0, budomari: 100, useBudomari: false });
   renderIngredients();
   calculate();
 });
