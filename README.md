@@ -11,6 +11,7 @@ Website sederhana untuk menghitung Harga Pokok Penjualan (HPP) menu cafe per por
 - Cadangan waste dan biaya lain per porsi
 - Margin rupiah dan persen
 - Rekomendasi harga jual berdasarkan target margin
+- Rekomendasi harga worth it: pilihan Hemat, Ideal, dan Premium dari HPP, lengkap dengan margin, estimasi laba bersih harian, titik impas, tombol pakai harga, dan penilaian kemurahan/pas/kemahalan terhadap harga kompetitor (opsional, disimpan per menu)
 - Simulasi laba harian dan titik impas
 - Data tersimpan otomatis di browser
 - Multi-menu: simpan, duplikat, dan pindah antar-menu cafe
@@ -33,6 +34,18 @@ Lalu buka http://localhost:8000
 Contoh Kopi Susu memakai harga jual Rp18.000 dan menghasilkan HPP Rp7.720 sebelum waste dan biaya lain. Angka bahan hanya contoh dan harus diganti dengan resep serta harga beli cafe yang sebenarnya.
 
 > Status: Starter HTML sudah terhubung dan berhasil diedit Muse langsung dari web GitHub.
+
+## Rekomendasi harga worth it
+
+Setelah harga kemasan bahan diisi sampai HPP tidak lagi Rp0, bagian **Rekomendasi harga worth it** menampilkan tiga pilihan harga untuk menu aktif, dibulatkan ke atas ke kelipatan Rp500:
+
+- **Hemat**: target margin 10 poin di bawah targetmu, minimal 40% selama target di atas 40%. Harganya lebih ramah buat pembeli, marginnya masih sehat.
+- **Ideal**: mengikuti target margin yang kamu atur. Contohnya HPP Rp8.000 dengan target margin 60% menghasilkan harga Ideal Rp20.000.
+- **Premium**: target margin 10 poin di atas targetmu, untuk porsi atau kualitas di atas rata-rata.
+
+Tiap pilihan menampilkan margin rupiah dan persen, estimasi laba bersih harian, dan titik impas berdasarkan Simulasi harian (dengan asumsi jumlah terjual tidak berubah). Klik **Pakai harga Hemat/Ideal/Premium** untuk menjadikannya Harga Jual menu aktif.
+
+Kamu juga bisa mengisi harga kompetitor terendah, rata-rata, dan tertinggi untuk menu serupa; data ini disimpan per menu dan ikut export/import backup. Harga jualmu lalu dinilai **kemurahan**, **pas**, atau **kemahalan** berdasarkan margin dan posisinya terhadap rentang kompetitor. Kalau harga kompetitor dikosongkan, penilaian hanya berdasarkan margin dan HPP. Kalau HPP masih Rp0 karena harga bahan belum diisi, rekomendasi tidak ditampilkan dan kalkulator meminta harga kemasan bahan diisi dulu.
 
 ## Budomari
 

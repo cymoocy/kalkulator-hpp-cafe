@@ -400,3 +400,39 @@ button.remove:hover { background: rgb(251 113 133 / 12%); }
 .status.good { background: rgb(52 211 153 / 13%); color: #6ee7b7; }
 .status.warn { background: rgb(251 191 36 / 13%); color: #fcd34d; }
 .status.bad { background: rgb(251 113 133 / 13%); color: #fda4af; }
+
+/* Rekomendasi harga worth it */
+.pricing-card {
+  max-width: 1240px;
+  margin: 0 auto 48px;
+  width: calc(100% - 48px);
+}
+.grid.three { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.competitor-grid { margin-bottom: 10px; }
+#priceVerdict { margin: 18px 0; }
+.pricing-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 16px;
+}
+.pricing-option {
+  border: 1px solid var(--border);
+  border-radius: 18px;
+  padding: 20px;
+  background: #101c2d;
+  display: grid;
+  align-content: start;
+  gap: 8px;
+}
+.pricing-option.featured {
+  border-color: #2dd4bf;
+  box-shadow: 0 16px 36px rgb(45 212 191 / 16%);
+}
+.pricing-option p { margin: 0; color: var(--muted); line-height: 1.55; }
+.pricing-option .eyebrow { color: var(--accent); }
+.pricing-price { font-size: 2rem; letter-spacing: -.03em; }
+.pricing-option dl { margin: 8px 0; }
+.pricing-option button { justify-self: start; }
+@media (max-width: 900px) {
+  .pricing-options, .grid.three { grid-template-columns: 1fr; }
+}

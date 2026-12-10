@@ -10,6 +10,9 @@ const exampleState = {
   wastePercent: 0,
   fixedDailyCost: 300000,
   portionsPerDay: 50,
+  competitorLow: 0,
+  competitorAvg: 0,
+  competitorHigh: 0,
   ingredients: [
     { name: "Biji kopi", used: 18, unit: "gram", packSize: 1000, packPrice: 180000, budomari: 100, useBudomari: false },
     { name: "Susu segar", used: 120, unit: "ml", packSize: 1000, packPrice: 22000, budomari: 100, useBudomari: false },
@@ -421,6 +424,9 @@ function uid(prefix = "id") {
 function normalizeMenu(menu) {
   const normalized = { ...structuredClone(exampleState), ...menu };
   normalized.id = normalized.id || uid("menu");
+  normalized.competitorLow = numberValue(normalized.competitorLow);
+  normalized.competitorAvg = numberValue(normalized.competitorAvg);
+  normalized.competitorHigh = numberValue(normalized.competitorHigh);
   normalized.ingredients = (Array.isArray(normalized.ingredients) ? normalized.ingredients : []).map((ingredient) => ({
     budomari: 100,
     useBudomari: Number(ingredient.budomari ?? 100) < 100,
@@ -537,7 +543,10 @@ const fields = {
   otherCost: document.querySelector("#otherCost"),
   wastePercent: document.querySelector("#wastePercent"),
   fixedDailyCost: document.querySelector("#fixedDailyCost"),
-  portionsPerDay: document.querySelector("#portionsPerDay")
+  portionsPerDay: document.querySelector("#portionsPerDay"),
+  competitorLow: document.querySelector("#competitorLow"),
+  competitorAvg: document.querySelector("#competitorAvg"),
+  competitorHigh: document.querySelector("#competitorHigh")
 };
 
 const rows = document.querySelector("#ingredientRows");
@@ -651,6 +660,118 @@ function renderMaster() {
   `).join("");
 }
 
+function roundUp500(value) {
+  return Math.ceil(value / 500) * 500;
+}
+
+function priceForMargin(hpp, marginPercent) {
+  if (!hpp || marginPercent >= 100) return 0;
+  return roundUp500(hpp / (1 - marginPercent / 100));
+}
+
+function pricingMargins(menu) {
+  const target = numberValue(menu.targetMargin);
+  const ideal = target > 0 ? Math.min(target, 90) : 60;
+  const hemat = ideal > 40 ? Math.max(40, ideal - 10) : Math.max(0, ideal - 10);
+  const premium = Math.min(85, ideal + 10);
+  return { hemat, ideal, premium: Math.max(premium, ideal) };
+}
+
+function pricingOptions(menu, result) {
+  const margins = pricingMargins(menu);
+  const portions = numberValue(menu.portionsPerDay);
+  const fixed = numberValue(menu.fixedDailyCost);
+  return [
+    { key: "hemat", label: "Hemat", note: "Margin lebih rendah, harga lebih ramah buat pembeli.", targetMargin: margins.hemat },
+    { key: "ideal", label: "Ideal", note: "Mengikuti target margin yang kamu atur.", targetMargin: margins.ideal },
+    { key: "premium", label: "Premium", note: "Margin lebih tinggi, cocok kalau porsi/kualitas di atas rata-rata.", targetMargin: margins.premium }
+  ].map((option) => {
+    const price = priceForMargin(result.hpp, option.targetMargin);
+    const margin = price - result.hpp;
+    return {
+      ...option,
+      price,
+      margin,
+      marginPercent: price ? margin / price * 100 : 0,
+      dailyNet: portions ? margin * portions - fixed : null,
+      breakEven: margin > 0 ? Math.ceil(fixed / margin) : null
+    };
+  });
+}
+
+function evaluateSellingPrice(menu, result) {
+  const selling = result.sellingPrice;
+  const margins = pricingMargins(menu);
+  const competitor = [menu.competitorLow, menu.competitorAvg, menu.competitorHigh]
+    .map(numberValue).filter((value) => value > 0);
+  const hasCompetitor = competitor.length > 0;
+  const rangeMin = hasCompetitor ? Math.min(...competitor) : 0;
+  const rangeMax = hasCompetitor ? Math.max(...competitor) : 0;
+  const avg = numberValue(menu.competitorAvg);
+  const marginText = `margin ${result.marginPercent.toFixed(1).replace(".", ",")}% (${rupiah.format(result.margin)}/porsi)`;
+  let position = "";
+  if (hasCompetitor) {
+    if (selling < rangeMin) position = ` Harganya di bawah rentang kompetitor (${rupiah.format(rangeMin)}–${rupiah.format(rangeMax)}).`;
+    else if (selling > rangeMax) position = ` Harganya di atas rentang kompetitor (${rupiah.format(rangeMin)}–${rupiah.format(rangeMax)}).`;
+    else position = ` Harganya masih di dalam rentang kompetitor (${rupiah.format(rangeMin)}–${rupiah.format(rangeMax)})${avg ? (selling <= avg ? ", di bawah atau sama dengan rata-rata kompetitor" : ", di atas rata-rata kompetitor") : ""}.`;
+  }
+  const basis = hasCompetitor ? "" : " Penilaian ini hanya dari margin dan HPP karena harga kompetitor belum diisi.";
+
+  if (!selling) {
+    return { level: "warn", text: `Harga jual belum diisi. Pakai salah satu rekomendasi di bawah atau isi harga jualmu sendiri.${basis}` };
+  }
+  if (result.margin <= 0) {
+    return { level: "bad", text: `Kemurahan: harga jual ${rupiah.format(selling)} belum menutup HPP ${rupiah.format(result.hpp)}, jadi tiap porsi masih rugi.${position}${basis}` };
+  }
+  if (result.marginPercent < 40) {
+    return { level: "warn", text: `Kemurahan: ${marginText} masih di bawah patokan sehat 40% untuk cafe, jadi ruang buat biaya tetap dan promo tipis.${position}${basis}` };
+  }
+  if (hasCompetitor && selling > rangeMax * 1.05) {
+    return { level: "warn", text: `Kemahalan: ${marginText} memang sehat, tapi harganya lebih dari 5% di atas kompetitor tertinggi, jadi pembeli bisa merasa tidak worth it kecuali porsi/kualitasmu memang di atas mereka.${position}` };
+  }
+  if (hasCompetitor && selling < rangeMin && result.marginPercent < margins.ideal) {
+    return { level: "warn", text: `Kemurahan: ${marginText} belum mencapai target ${margins.ideal}% dan harganya masih di bawah kompetitor termurah, jadi masih ada ruang buat naik harga.${position}` };
+  }
+  if (!hasCompetitor && result.marginPercent >= 90) {
+    return { level: "warn", text: `Kemahalan dari sisi margin: ${marginText} sangat tinggi dibanding HPP-nya. Cek harga kompetitor dulu sebelum memakai harga setinggi ini.${basis}` };
+  }
+  return { level: "good", text: `Pas: ${marginText} sudah sehat${result.marginPercent >= margins.ideal ? " dan mencapai target marginmu" : `, mendekati target ${margins.ideal}%`}.${position}${basis}` };
+}
+
+function renderPricing(result) {
+  const warning = document.querySelector("#pricingWarning");
+  const verdict = document.querySelector("#priceVerdict");
+  const container = document.querySelector("#pricingOptions");
+  if (!warning || !verdict || !container) return;
+
+  if (!result.hpp) {
+    warning.hidden = false;
+    verdict.hidden = true;
+    container.innerHTML = "";
+    return;
+  }
+  warning.hidden = true;
+  verdict.hidden = false;
+
+  const evaluation = evaluateSellingPrice(state, result);
+  verdict.className = `status ${evaluation.level}`;
+  verdict.textContent = `Harga jual saat ini ${result.sellingPrice ? rupiah.format(result.sellingPrice) : "belum diisi"} — ${evaluation.text}`;
+
+  container.innerHTML = pricingOptions(state, result).map((option) => `
+    <article class="pricing-option ${option.key === "ideal" ? "featured" : ""}">
+      <p class="eyebrow">${option.label} · target margin ${option.targetMargin}%</p>
+      <strong class="pricing-price">${rupiah.format(option.price)}</strong>
+      <p>${option.note}</p>
+      <dl>
+        <div><dt>Margin/porsi</dt><dd>${rupiah.format(option.margin)} (${option.marginPercent.toFixed(1).replace(".", ",")}%)</dd></div>
+        <div><dt>Laba bersih harian</dt><dd>${option.dailyNet === null ? "Isi perkiraan terjual dulu" : rupiah.format(option.dailyNet)}</dd></div>
+        <div><dt>Titik impas</dt><dd>${option.breakEven === null ? "Tidak tercapai" : `${option.breakEven} porsi/hari`}</dd></div>
+      </dl>
+      <button type="button" class="${option.key === "ideal" ? "" : "ghost"}" data-apply-price="${option.price}">Pakai harga ${option.label}</button>
+    </article>
+  `).join("");
+}
+
 function calculate() {
   const result = computeMenu(state);
   setText("#resultMenuName", state.menuName || "menu");
@@ -659,14 +780,17 @@ function calculate() {
   setText("#wasteResult", rupiah.format(result.waste));
   setText("#marginResult", rupiah.format(result.margin));
   setText("#marginPercentResult", `${result.marginPercent.toFixed(1).replace(".", ",")}%`);
-  setText("#recommendedPrice", rupiah.format(result.recommended));
+  setText("#recommendedPrice", result.hpp ? rupiah.format(result.recommended) : "Isi harga bahan dulu");
   setText("#dailyGross", rupiah.format(result.dailyGross));
   setText("#dailyNet", rupiah.format(result.dailyNet));
   setText("#breakEven", result.breakEven === null ? "Tidak tercapai" : `${result.breakEven} porsi/hari`);
 
   const status = document.querySelector("#marginStatus");
   status.className = "status";
-  if (result.margin <= 0) {
+  if (!result.hpp) {
+    status.classList.add("warn");
+    status.textContent = "HPP masih Rp0 karena harga kemasan bahan belum diisi, jadi margin dan rekomendasi harga belum bisa dinilai.";
+  } else if (result.margin <= 0) {
     status.classList.add("bad");
     status.textContent = "Harga jual belum menutup HPP. Naikkan harga atau turunkan biaya bahan.";
   } else if (result.marginPercent < 40) {
@@ -680,6 +804,7 @@ function calculate() {
     status.textContent = "Margin kuat. Pastikan kualitas dan porsinya tetap konsisten.";
   }
 
+  renderPricing(result);
   saveAppState();
   renderMenuTabs();
   if (typeof scheduleAutoSync === "function") scheduleAutoSync();
@@ -700,6 +825,14 @@ Object.entries(fields).forEach(([key, input]) => {
       window.__menuAutoTimer = window.setTimeout(() => autoFillRecipe(false), 700);
     }
   });
+});
+
+document.querySelector("#pricingOptions").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-apply-price]");
+  if (!button) return;
+  state.sellingPrice = numberValue(button.dataset.applyPrice);
+  fields.sellingPrice.value = state.sellingPrice;
+  calculate();
 });
 
 rows.addEventListener("input", (event) => {

@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kalkulator HPP Cafe</title>
-  <link rel="stylesheet" href="style.css?v=dark-20261210">
+  <link rel="stylesheet" href="style.css?v=worth-20261210">
 </head>
 <body>
   <header class="hero">
@@ -140,6 +140,35 @@
     </aside>
   </main>
 
+  <section class="card pricing-card">
+    <div class="section-title">
+      <div>
+        <p class="eyebrow">Harga jual yang masuk akal</p>
+        <h2>Rekomendasi harga worth it</h2>
+        <p>Tiga pilihan harga untuk menu aktif berdasarkan HPP saat ini. <strong>Hemat</strong> memakai margin 10 poin di bawah targetmu (minimal 40% selama target di atas 40%), <strong>Ideal</strong> mengikuti target margin, dan <strong>Premium</strong> 10 poin di atas target. Semua dibulatkan ke atas ke kelipatan Rp500.</p>
+      </div>
+    </div>
+
+    <p id="pricingWarning" class="status warn" hidden>HPP masih Rp0, jadi rekomendasi harga belum bisa dihitung. Isi dulu harga kemasan bahan di bagian Bahan per porsi atau Master bahan, nanti pilihan Hemat, Ideal, dan Premium muncul di sini.</p>
+
+    <div class="grid three competitor-grid">
+      <label>Harga kompetitor terendah (Rp, opsional)
+        <input id="competitorLow" type="number" min="0" step="500" placeholder="Contoh: 15000">
+      </label>
+      <label>Harga kompetitor rata-rata (Rp, opsional)
+        <input id="competitorAvg" type="number" min="0" step="500" placeholder="Contoh: 18000">
+      </label>
+      <label>Harga kompetitor tertinggi (Rp, opsional)
+        <input id="competitorHigh" type="number" min="0" step="500" placeholder="Contoh: 22000">
+      </label>
+    </div>
+    <p class="save-note">Harga kompetitor disimpan per menu. Kosongkan saja kalau belum survei; penilaiannya nanti hanya berdasarkan margin dan HPP.</p>
+
+    <p id="priceVerdict" class="status"></p>
+    <div id="pricingOptions" class="pricing-options"></div>
+    <p class="formula">Estimasi laba bersih harian dan titik impas memakai biaya tetap serta perkiraan porsi terjual dari Simulasi harian, dengan asumsi jumlah terjual tidak berubah di tiap pilihan harga.</p>
+  </section>
+
   <section class="card master-card">
     <div class="section-title">
       <div>
@@ -184,6 +213,6 @@
     <p id="syncStatusBottom" class="recipe-status">Belum sinkron di browser ini.</p>
   </section>
 
-  <script src="script.js?v=dark-20261210"></script>
+  <script src="script.js?v=worth-20261210"></script>
 </body>
 </html>
