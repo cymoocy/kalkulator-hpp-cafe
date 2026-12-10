@@ -97,9 +97,16 @@ function syncCalculator(payload) {
     });
     menus.forEach(function(menu) {
       const key = normalizeName(menu.name);
-      const incoming = { name: menu.name, sellingPrice: Number(menu.sellingPrice || 0) };
-      if (Object.prototype.hasOwnProperty.call(finalMenuIndex, key)) {
-        finalMenus[finalMenuIndex[key]] = incoming;
+      // sellingPrice null/kosong dari kalkulator = pertahankan harga jual
+      // yang sudah ada di spreadsheet; menu baru mulai dari 0.
+      const hasPrice = menu.sellingPrice !== null && menu.sellingPrice !== undefined && menu.sellingPrice !== "";
+      const existingIndex = Object.prototype.hasOwnProperty.call(finalMenuIndex, key) ? finalMenuIndex[key] : -1;
+      const incoming = {
+        name: menu.name,
+        sellingPrice: hasPrice ? Number(menu.sellingPrice || 0) : (existingIndex >= 0 ? finalMenus[existingIndex].sellingPrice : 0)
+      };
+      if (existingIndex >= 0) {
+        finalMenus[existingIndex] = incoming;
       } else {
         finalMenuIndex[key] = finalMenus.length;
         finalMenus.push(incoming);

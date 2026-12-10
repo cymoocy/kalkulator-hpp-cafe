@@ -11,12 +11,10 @@ Website sederhana untuk menghitung Harga Pokok Penjualan (HPP) menu cafe per por
 - Satuan dipakai disederhanakan menjadi **gr** (padat), **ml** (cairan), dan **pcs** (barang hitungan); data lama `gram` otomatis menjadi `gr`
 - Isi kemasan bisa dipilih **gr, kg, ml, liter, pcs, botol, pack, sachet,** atau **kaleng**. Konversi kg→gr dan liter→ml otomatis. Untuk botol/pack/sachet/kaleng, isi jumlah kemasan dan isi bersih per kemasan, misalnya `1 botol`, isi bersih `600 ml`; harga kemasan adalah harga untuk jumlah kemasan tersebut
 - Jika satuan dipakai dan isi kemasan tidak sejenis, biaya/porsi menampilkan **Cek satuan** dan tidak ikut dihitung sampai satuannya dibetulkan
-- Kolom **Harga kemasan** di Bahan per porsi dan Master bahan dibuat lebar tanpa spinner panah atas/bawah. Input harga (termasuk Harga jual, Biaya lain, Biaya tetap, dan harga kompetitor) memakai format rupiah Indonesia dengan titik pemisah ribuan dan koma desimal, misalnya `180.000` dan `12.500,50`; kursor tidak lompat saat mengetik karena baris yang sedang diedit tidak dirender ulang
+- Kolom **Harga kemasan** di Bahan per porsi dan Master bahan dibuat lebar tanpa spinner panah atas/bawah. Input harga (termasuk Biaya tetap dan harga kompetitor) memakai format rupiah Indonesia dengan titik pemisah ribuan dan koma desimal, misalnya `180.000` dan `12.500,50`; kursor tidak lompat saat mengetik karena baris yang sedang diedit tidak dirender ulang
 - Mode Budomari atau Non-budomari per bahan; Non-budomari adalah default untuk bahan yang seluruhnya terpakai
-- Cadangan waste dan biaya lain per porsi
-- Margin rupiah dan persen
-- Rekomendasi harga jual berdasarkan target margin
-- Rekomendasi harga worth it: pilihan Hemat, Ideal, dan Premium dari HPP, lengkap dengan margin, estimasi laba bersih harian, titik impas, tombol pakai harga, dan penilaian kemurahan/pas/kemahalan terhadap harga kompetitor (opsional, disimpan per menu)
+- HPP per porsi dihitung dari bahan saja (tanpa biaya lain per porsi dan tanpa cadangan waste)
+- Patokan harga worth it: pilihan Hemat, Ideal, dan Premium dari HPP dan target margin, lengkap dengan margin, estimasi laba bersih harian, titik impas, dan posisi terhadap rentang harga kompetitor (opsional, disimpan per menu)
 - Simulasi laba harian dan titik impas
 - Data tersimpan otomatis di browser
 - Multi-menu: simpan, duplikat, dan pindah antar-menu cafe
@@ -37,7 +35,7 @@ Lalu buka http://localhost:8000
 
 ## Contoh awal
 
-Contoh Kopi Susu memakai harga jual Rp18.000 dan menghasilkan HPP Rp7.720 sebelum waste dan biaya lain. Angka bahan hanya contoh dan harus diganti dengan resep serta harga beli cafe yang sebenarnya.
+Contoh Kopi Susu menghasilkan HPP bahan Rp7.720. Angka bahan hanya contoh dan harus diganti dengan resep serta harga beli cafe yang sebenarnya.
 
 > Status: Starter HTML sudah terhubung dan berhasil diedit Muse langsung dari web GitHub.
 
@@ -49,9 +47,9 @@ Setelah harga kemasan bahan diisi sampai HPP tidak lagi Rp0, bagian **Rekomendas
 - **Ideal**: mengikuti target margin yang kamu atur. Contohnya HPP Rp8.000 dengan target margin 60% menghasilkan harga Ideal Rp20.000.
 - **Premium**: target margin 10 poin di atas targetmu, untuk porsi atau kualitas di atas rata-rata.
 
-Tiap pilihan menampilkan margin rupiah dan persen, estimasi laba bersih harian, dan titik impas berdasarkan Simulasi harian (dengan asumsi jumlah terjual tidak berubah). Klik **Pakai harga Hemat/Ideal/Premium** untuk menjadikannya Harga Jual menu aktif.
+Tiap pilihan menampilkan margin rupiah dan persen, estimasi laba bersih harian, dan titik impas berdasarkan Simulasi harian (dengan asumsi jumlah terjual tidak berubah). Pilihan ini hanya patokan harga; kalkulator tidak lagi menyimpan harga jual per porsi.
 
-Kamu juga bisa mengisi harga kompetitor terendah, rata-rata, dan tertinggi untuk menu serupa; data ini disimpan per menu dan ikut export/import backup. Harga jualmu lalu dinilai **kemurahan**, **pas**, atau **kemahalan** berdasarkan margin dan posisinya terhadap rentang kompetitor. Kalau harga kompetitor dikosongkan, penilaian hanya berdasarkan margin dan HPP. Kalau HPP masih Rp0 karena harga bahan belum diisi, rekomendasi tidak ditampilkan dan kalkulator meminta harga kemasan bahan diisi dulu.
+Kamu juga bisa mengisi harga kompetitor terendah, rata-rata, dan tertinggi untuk menu serupa; data ini disimpan per menu dan ikut export/import backup. Tiap pilihan Hemat/Ideal/Premium lalu ditandai posisinya terhadap rentang kompetitor (di bawah, di dalam, atau di atas rentang). Kalau HPP masih Rp0 karena harga bahan belum diisi, rekomendasi tidak ditampilkan dan kalkulator meminta harga kemasan bahan diisi dulu.
 
 ## Budomari
 
@@ -67,7 +65,7 @@ Budomari adalah persentase bahan yang benar-benar terpakai setelah dibersihkan, 
 5. Copy URL `/exec` dan token yang sama ke bagian Google Sheets di kalkulator.
 6. Klik **Sinkron ke Google Sheets**.
 
-Sinkronisasi mengisi `Master_Bahan`, `Resep_Detail`, dan `Menu_HPP` dengan cara upsert: menu dengan nama sama diperbarui, menu baru ditambahkan, dan menu lama yang tidak dikirim dari kalkulator tetap dipertahankan. Stok minimum, supplier, dan catatan master bahan yang sudah ada dipertahankan berdasarkan nama bahan. Baris contoh `CONTOH - ...` diganti data kalkulator.
+Sinkronisasi mengisi `Master_Bahan`, `Resep_Detail`, dan `Menu_HPP` dengan cara upsert. Kalkulator mengirim `sellingPrice: null`, dan Apps Script mempertahankan harga jual yang sudah ada di `Menu_HPP` (menu baru mulai dari 0), jadi harga jual di spreadsheet tidak ditimpa 0. Perilaku ini perlu Apps Script versi terbaru dari `google-apps-script.gs` ter-deploy: menu dengan nama sama diperbarui, menu baru ditambahkan, dan menu lama yang tidak dikirim dari kalkulator tetap dipertahankan. Stok minimum, supplier, dan catatan master bahan yang sudah ada dipertahankan berdasarkan nama bahan. Baris contoh `CONTOH - ...` diganti data kalkulator.
 
 
 ## Satuan dan isi kemasan

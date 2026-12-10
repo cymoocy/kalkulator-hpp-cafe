@@ -4,14 +4,14 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kalkulator HPP Cafe</title>
-  <link rel="stylesheet" href="style.css?v=satuan-kemasan-20261210">
+  <link rel="stylesheet" href="style.css?v=sederhana-20261210">
 </head>
 <body>
   <header class="hero">
     <div>
       <p class="eyebrow">Cafe icadd</p>
       <h1>Kalkulator HPP Cafe</h1>
-      <p>Hitung modal per porsi, margin, rekomendasi harga jual, sampai titik impas harian.</p>
+      <p>Hitung modal bahan per porsi dan patokan harga Hemat, Ideal, Premium.</p>
     </div>
     <button id="resetButton" class="ghost" type="button">Reset contoh</button>
   </header>
@@ -36,7 +36,7 @@
     <div>
       <p class="eyebrow">Google Sheets</p>
       <h2>Sinkron ke Template Closing Cafe Harian</h2>
-      <p>Master bahan masuk ke tab Master_Bahan, resep ke Resep_Detail, dan harga jual/HPP ke Menu_HPP. URL dan token sinkron hanya tersimpan di browser ini.</p>
+      <p>Master bahan masuk ke tab Master_Bahan, resep ke Resep_Detail, dan menu/HPP ke Menu_HPP. Harga jual yang sudah ada di spreadsheet tidak ditimpa. URL dan token sinkron hanya tersimpan di browser ini.</p>
     </div>
     <div class="sync-grid">
       <label>URL Web App Apps Script
@@ -60,19 +60,8 @@
         <label>Nama menu
           <input id="menuName" type="text" placeholder="Contoh: Kopi Susu">
         </label>
-        <label>Harga jual per porsi (Rp)
-          <input id="sellingPrice" class="money-input" type="text" inputmode="decimal" autocomplete="off" placeholder="18.000">
-        </label>
         <label>Target margin (%)
           <input id="targetMargin" type="number" min="0" max="95" step="1">
-        </label>
-        <label>Biaya lain per porsi (Rp)
-          <input id="otherCost" class="money-input" type="text" inputmode="decimal" autocomplete="off" placeholder="0">
-          <small>Gas, listrik, sedotan, stiker, dan sejenisnya.</small>
-        </label>
-        <label>Cadangan waste (%)
-          <input id="wastePercent" type="number" min="0" max="100" step="0.5">
-          <small>Untuk bahan tumpah, gagal buat, atau susut.</small>
         </label>
       </div>
 
@@ -128,23 +117,16 @@
       </div>
       <dl>
         <div><dt>Subtotal bahan</dt><dd id="ingredientSubtotal">Rp0</dd></div>
-        <div><dt>Cadangan waste</dt><dd id="wasteResult">Rp0</dd></div>
-        <div><dt>Margin per porsi</dt><dd id="marginResult">Rp0</dd></div>
-        <div><dt>Margin</dt><dd id="marginPercentResult">0%</dd></div>
-        <div><dt>Rekomendasi harga</dt><dd id="recommendedPrice">Rp0</dd></div>
-        <div><dt>Laba kotor harian</dt><dd id="dailyGross">Rp0</dd></div>
-        <div><dt>Laba bersih harian</dt><dd id="dailyNet">Rp0</dd></div>
-        <div><dt>Titik impas</dt><dd id="breakEven">-</dd></div>
+        <div><dt>Target margin</dt><dd id="targetMarginResult">60%</dd></div>
       </dl>
       <p id="marginStatus" class="status"></p>
-      <p class="formula">Rekomendasi harga dibulatkan ke atas ke kelipatan Rp500 terdekat.</p>
     </aside>
   </main>
 
   <section class="card pricing-card">
     <div class="section-title">
       <div>
-        <p class="eyebrow">Harga jual yang masuk akal</p>
+        <p class="eyebrow">Patokan harga</p>
         <h2>Rekomendasi harga worth it</h2>
         <p>Tiga pilihan harga untuk menu aktif berdasarkan HPP saat ini. <strong>Hemat</strong> memakai margin 10 poin di bawah targetmu (minimal 40% selama target di atas 40%), <strong>Ideal</strong> mengikuti target margin, dan <strong>Premium</strong> 10 poin di atas target. Semua dibulatkan ke atas ke kelipatan Rp500.</p>
       </div>
@@ -163,9 +145,8 @@
         <input id="competitorHigh" class="money-input" type="text" inputmode="decimal" autocomplete="off" placeholder="Contoh: 22.000">
       </label>
     </div>
-    <p class="save-note">Harga kompetitor disimpan per menu. Kosongkan saja kalau belum survei; penilaiannya nanti hanya berdasarkan margin dan HPP.</p>
+    <p class="save-note">Harga kompetitor disimpan per menu. Kosongkan saja kalau belum survei; pilihan harga tetap dihitung dari HPP dan target margin.</p>
 
-    <p id="priceVerdict" class="status"></p>
     <div id="pricingOptions" class="pricing-options"></div>
     <p class="formula">Estimasi laba bersih harian dan titik impas memakai biaya tetap serta perkiraan porsi terjual dari Simulasi harian, dengan asumsi jumlah terjual tidak berubah di tiap pilihan harga.</p>
   </section>
@@ -214,6 +195,6 @@
     <p id="syncStatusBottom" class="recipe-status">Belum sinkron di browser ini.</p>
   </section>
 
-  <script src="script.js?v=satuan-kemasan-20261210"></script>
+  <script src="script.js?v=sederhana-20261210"></script>
 </body>
 </html>

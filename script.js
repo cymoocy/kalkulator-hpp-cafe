@@ -4,10 +4,7 @@ const APP_STORAGE_KEY = "kalkulator-hpp-cafe-v2";
 const exampleState = {
   id: "menu-kopi-susu",
   menuName: "Kopi Susu",
-  sellingPrice: 18000,
   targetMargin: 60,
-  otherCost: 0,
-  wastePercent: 0,
   fixedDailyCost: 300000,
   portionsPerDay: 50,
   competitorLow: 0,
@@ -417,7 +414,7 @@ function numberValue(value) {
 }
 
 
-const MONEY_FIELD_KEYS = new Set(["sellingPrice", "otherCost", "fixedDailyCost", "competitorLow", "competitorAvg", "competitorHigh"]);
+const MONEY_FIELD_KEYS = new Set(["fixedDailyCost", "competitorLow", "competitorAvg", "competitorHigh"]);
 
 function parseMoneyValue(value) {
   if (typeof value === "number") return numberValue(value);
@@ -651,6 +648,10 @@ function uid(prefix = "id") {
 function normalizeMenu(menu) {
   const normalized = { ...structuredClone(exampleState), ...menu };
   normalized.id = normalized.id || uid("menu");
+  // Bidang lama yang sudah dihapus dari UI: jangan sampai ikut menghitung/sync.
+  normalized.sellingPrice = 0;
+  normalized.otherCost = 0;
+  normalized.wastePercent = 0;
   normalized.competitorLow = numberValue(normalized.competitorLow);
   normalized.competitorAvg = numberValue(normalized.competitorAvg);
   normalized.competitorHigh = numberValue(normalized.competitorHigh);
@@ -676,10 +677,7 @@ function emptyMenuState() {
   return {
     id: uid("menu"),
     menuName: "",
-    sellingPrice: 0,
     targetMargin: 60,
-    otherCost: 0,
-    wastePercent: 0,
     fixedDailyCost: 0,
     portionsPerDay: 0,
     competitorLow: 0,
@@ -811,10 +809,7 @@ function applyMasterToIngredients(master) {
 
 const fields = {
   menuName: document.querySelector("#menuName"),
-  sellingPrice: document.querySelector("#sellingPrice"),
   targetMargin: document.querySelector("#targetMargin"),
-  otherCost: document.querySelector("#otherCost"),
-  wastePercent: document.querySelector("#wastePercent"),
   fixedDailyCost: document.querySelector("#fixedDailyCost"),
   portionsPerDay: document.querySelector("#portionsPerDay"),
   competitorLow: document.querySelector("#competitorLow"),
@@ -921,20 +916,9 @@ function setText(id, value) {
 
 function computeMenu(menu) {
   const ingredientSubtotal = menu.ingredients.reduce((total, item) => total + ingredientCost(item), 0);
-  const waste = ingredientSubtotal * numberValue(menu.wastePercent) / 100;
-  const hpp = ingredientSubtotal + waste + numberValue(menu.otherCost);
-  const sellingPrice = numberValue(menu.sellingPrice);
-  const margin = sellingPrice - hpp;
-  const marginPercent = sellingPrice ? margin / sellingPrice * 100 : 0;
-  const targetMargin = Math.min(numberValue(menu.targetMargin), 95);
-  const recommended = hpp && targetMargin < 100
-    ? Math.ceil((hpp / (1 - targetMargin / 100)) / 500) * 500
-    : 0;
-  const portions = numberValue(menu.portionsPerDay);
-  const dailyGross = margin * portions;
-  const dailyNet = dailyGross - numberValue(menu.fixedDailyCost);
-  const breakEven = margin > 0 ? Math.ceil(numberValue(menu.fixedDailyCost) / margin) : null;
-  return { ingredientSubtotal, waste, hpp, sellingPrice, margin, marginPercent, recommended, dailyGross, dailyNet, breakEven };
+  // HPP sekarang murni dari bahan. Biaya lain/cadangan waste lama diabaikan.
+  const hpp = ingredientSubtotal;
+  return { ingredientSubtotal, hpp };
 }
 
 function renderMenuTabs() {
@@ -944,7 +928,7 @@ function renderMenuTabs() {
     const result = computeMenu(menu);
     return `<button type="button" class="menu-tab ${menu.id === state.id ? "active" : ""}" data-menu-id="${menu.id}">
       <span>${escapeHtml(menu.menuName || "Menu tanpa nama")}</span>
-      <small>HPP ${rupiah.format(result.hpp)} · Margin ${result.marginPercent.toFixed(0)}%</small>
+      <small>HPP ${rupiah.format(result.hpp)}</small>
     </button>`;
   }).join("");
 }
@@ -1010,71 +994,24 @@ function pricingOptions(menu, result) {
   });
 }
 
-function evaluateSellingPrice(menu, result) {
-  const selling = result.sellingPrice;
-  const margins = pricingMargins(menu);
-  const competitor = [menu.competitorLow, menu.competitorAvg, menu.competitorHigh]
-    .map(numberValue).filter((value) => value > 0);
-  const hasCompetitor = competitor.length > 0;
-  const rangeMin = hasCompetitor ? Math.min(...competitor) : 0;
-  const rangeMax = hasCompetitor ? Math.max(...competitor) : 0;
-  const avg = numberValue(menu.competitorAvg);
-  const marginText = `margin ${result.marginPercent.toFixed(1).replace(".", ",")}% (${rupiah.format(result.margin)}/porsi)`;
-  let position = "";
-  if (hasCompetitor) {
-    if (selling < rangeMin) position = ` Harganya di bawah rentang kompetitor (${rupiah.format(rangeMin)}–${rupiah.format(rangeMax)}).`;
-    else if (selling > rangeMax) position = ` Harganya di atas rentang kompetitor (${rupiah.format(rangeMin)}–${rupiah.format(rangeMax)}).`;
-    else position = ` Harganya masih di dalam rentang kompetitor (${rupiah.format(rangeMin)}–${rupiah.format(rangeMax)})${avg ? (selling <= avg ? ", di bawah atau sama dengan rata-rata kompetitor" : ", di atas rata-rata kompetitor") : ""}.`;
-  }
-  const basis = hasCompetitor ? "" : " Penilaian ini hanya dari margin dan HPP karena harga kompetitor belum diisi.";
-
-  if (!selling) {
-    return { level: "warn", text: `Harga jual belum diisi. Pakai salah satu rekomendasi di bawah atau isi harga jualmu sendiri.${basis}` };
-  }
-  if (result.margin <= 0) {
-    return { level: "bad", text: `Kemurahan: harga jual ${rupiah.format(selling)} belum menutup HPP ${rupiah.format(result.hpp)}, jadi tiap porsi masih rugi.${position}${basis}` };
-  }
-  if (result.marginPercent < 40) {
-    return { level: "warn", text: `Kemurahan: ${marginText} masih di bawah patokan sehat 40% untuk cafe, jadi ruang buat biaya tetap dan promo tipis.${position}${basis}` };
-  }
-  if (hasCompetitor && selling > rangeMax * 1.05) {
-    return { level: "warn", text: `Kemahalan: ${marginText} memang sehat, tapi harganya lebih dari 5% di atas kompetitor tertinggi, jadi pembeli bisa merasa tidak worth it kecuali porsi/kualitasmu memang di atas mereka.${position}` };
-  }
-  if (hasCompetitor && selling < rangeMin && result.marginPercent < margins.ideal) {
-    return { level: "warn", text: `Kemurahan: ${marginText} belum mencapai target ${margins.ideal}% dan harganya masih di bawah kompetitor termurah, jadi masih ada ruang buat naik harga.${position}` };
-  }
-  if (!hasCompetitor && result.marginPercent >= 90) {
-    return { level: "warn", text: `Kemahalan dari sisi margin: ${marginText} sangat tinggi dibanding HPP-nya. Cek harga kompetitor dulu sebelum memakai harga setinggi ini.${basis}` };
-  }
-  return { level: "good", text: `Pas: ${marginText} sudah sehat${result.marginPercent >= margins.ideal ? " dan mencapai target marginmu" : `, mendekati target ${margins.ideal}%`}.${position}${basis}` };
-}
-
 function renderPricing(result) {
   const warning = document.querySelector("#pricingWarning");
-  const verdict = document.querySelector("#priceVerdict");
-  const container = Object.entries(fields).forEach(([key, input]) => {
-  if (!MONEY_FIELD_KEYS.has(key)) return;
-  input.addEventListener("blur", () => {
-    input.value = key.startsWith("competitor") && !numberValue(state[key]) ? "" : formatMoneyValue(state[key]);
-  });
-});
-
-document.querySelector("#pricingOptions");
-  if (!warning || !verdict || !container) return;
-
+  const container = document.querySelector("#pricingOptions");
+  if (!warning || !container) return;
   if (!result.hpp) {
     warning.hidden = false;
-    verdict.hidden = true;
     container.innerHTML = "";
     return;
   }
   warning.hidden = true;
-  verdict.hidden = false;
-
-  const evaluation = evaluateSellingPrice(state, result);
-  verdict.className = `status ${evaluation.level}`;
-  verdict.textContent = `Harga jual saat ini ${result.sellingPrice ? rupiah.format(result.sellingPrice) : "belum diisi"} — ${evaluation.text}`;
-
+  const competitor = [state.competitorLow, state.competitorAvg, state.competitorHigh].map(numberValue).filter((value) => value > 0);
+  const competitorText = (price) => {
+    if (!competitor.length) return "";
+    const min = Math.min(...competitor);
+    const max = Math.max(...competitor);
+    const where = price < min ? "Di bawah" : price > max ? "Di atas" : "Di dalam";
+    return `<div><dt>Vs kompetitor</dt><dd>${where} rentang ${rupiah.format(min)}–${rupiah.format(max)}</dd></div>`;
+  };
   container.innerHTML = pricingOptions(state, result).map((option) => `
     <article class="pricing-option ${option.key === "ideal" ? "featured" : ""}">
       <p class="eyebrow">${option.label} · target margin ${option.targetMargin}%</p>
@@ -1084,8 +1021,8 @@ document.querySelector("#pricingOptions");
         <div><dt>Margin/porsi</dt><dd>${rupiah.format(option.margin)} (${option.marginPercent.toFixed(1).replace(".", ",")}%)</dd></div>
         <div><dt>Laba bersih harian</dt><dd>${option.dailyNet === null ? "Isi perkiraan terjual dulu" : rupiah.format(option.dailyNet)}</dd></div>
         <div><dt>Titik impas</dt><dd>${option.breakEven === null ? "Tidak tercapai" : `${option.breakEven} porsi/hari`}</dd></div>
+        ${competitorText(option.price)}
       </dl>
-      <button type="button" class="${option.key === "ideal" ? "" : "ghost"}" data-apply-price="${option.price}">Pakai harga ${option.label}</button>
     </article>
   `).join("");
 }
@@ -1095,33 +1032,16 @@ function calculate() {
   setText("#resultMenuName", state.menuName || "menu");
   setText("#hppResult", rupiah.format(result.hpp));
   setText("#ingredientSubtotal", rupiah.format(result.ingredientSubtotal));
-  setText("#wasteResult", rupiah.format(result.waste));
-  setText("#marginResult", rupiah.format(result.margin));
-  setText("#marginPercentResult", `${result.marginPercent.toFixed(1).replace(".", ",")}%`);
-  setText("#recommendedPrice", result.hpp ? rupiah.format(result.recommended) : "Isi harga bahan dulu");
-  setText("#dailyGross", rupiah.format(result.dailyGross));
-  setText("#dailyNet", rupiah.format(result.dailyNet));
-  setText("#breakEven", result.breakEven === null ? "Tidak tercapai" : `${result.breakEven} porsi/hari`);
-
+  setText("#targetMarginResult", `${numberValue(state.targetMargin)}%`);
   const status = document.querySelector("#marginStatus");
   status.className = "status";
   if (!result.hpp) {
     status.classList.add("warn");
-    status.textContent = "HPP masih Rp0 karena harga kemasan bahan belum diisi, jadi margin dan rekomendasi harga belum bisa dinilai.";
-  } else if (result.margin <= 0) {
-    status.classList.add("bad");
-    status.textContent = "Harga jual belum menutup HPP. Naikkan harga atau turunkan biaya bahan.";
-  } else if (result.marginPercent < 40) {
-    status.classList.add("warn");
-    status.textContent = "Margin masih tipis untuk cafe. Cek lagi harga bahan dan harga jualnya.";
-  } else if (result.marginPercent < 60) {
-    status.classList.add("good");
-    status.textContent = "Margin sudah cukup sehat, selama volume penjualan dan biaya tetapnya terkendali.";
+    status.textContent = "HPP masih Rp0 karena harga kemasan bahan belum diisi.";
   } else {
     status.classList.add("good");
-    status.textContent = "Margin kuat. Pastikan kualitas dan porsinya tetap konsisten.";
+    status.textContent = "HPP dihitung dari bahan saja. Lihat patokan Hemat, Ideal, dan Premium di bawah.";
   }
-
   renderPricing(result);
   saveAppState();
   renderMenuTabs();
@@ -1151,13 +1071,7 @@ Object.entries(fields).forEach(([key, input]) => {
   });
 });
 
-document.querySelector("#pricingOptions").addEventListener("click", (event) => {
-  const button = event.target.closest("[data-apply-price]");
-  if (!button) return;
-  state.sellingPrice = numberValue(button.dataset.applyPrice);
-  fields.sellingPrice.value = formatMoneyValue(state.sellingPrice);
-  calculate();
-});
+
 
 function updateIngredientCostCell(index) {
   const row = rows.querySelector(`[data-index="${index}"]`)?.closest("tr");
@@ -1323,10 +1237,7 @@ document.querySelector("#newMenuButton").addEventListener("click", () => {
   const menu = normalizeMenu({
     id: uid("menu"),
     menuName: "Menu baru",
-    sellingPrice: 0,
     targetMargin: 60,
-    otherCost: 0,
-    wastePercent: 0,
     fixedDailyCost: state.fixedDailyCost,
     portionsPerDay: state.portionsPerDay,
     autoRecipeKey: null,
@@ -1567,30 +1478,15 @@ function buildSyncPayload() {
     useBudomari: Boolean(master.useBudomari)
   }));
   const menus = appState.menus.map((menu) => {
-    const result = computeMenu(menu);
     return {
       name: menu.menuName,
-      sellingPrice: numberValue(menu.sellingPrice),
+      sellingPrice: null, // null = pertahankan harga jual yang sudah ada di spreadsheet
       ingredients: menu.ingredients.map((ingredient) => ({
         name: ingredient.name,
         used: quantityValue(ingredient.used),
         unit: normalizeBaseUnit(ingredient.unit)
-      })),
-      wasteCost: result.waste,
-      otherCost: numberValue(menu.otherCost)
+      }))
     };
-  });
-  menus.forEach((menu) => {
-    if (menu.wasteCost > 0) {
-      const name = `Cadangan waste - ${menu.name}`;
-      masters.push({ name, unit: "pcs", unitPrice: menu.wasteCost, packSize: 1, packPrice: menu.wasteCost, budomari: 100, useBudomari: false });
-      menu.ingredients.push({ name, used: 1, unit: "pcs" });
-    }
-    if (menu.otherCost > 0) {
-      const name = `Biaya lain - ${menu.name}`;
-      masters.push({ name, unit: "pcs", unitPrice: menu.otherCost, packSize: 1, packPrice: menu.otherCost, budomari: 100, useBudomari: false });
-      menu.ingredients.push({ name, used: 1, unit: "pcs" });
-    }
   });
   return { action: "sync", token: syncTokenInput.value.trim(), masterIngredients: masters, menus };
 }
