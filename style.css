@@ -156,3 +156,14 @@ dd { margin: 0; font-weight: 800; text-align: right; }
   .grid.two { grid-template-columns: 1fr; }
   .section-title { flex-direction: column; }
 }
+
+.ingredient-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-end; }
+.recipe-status {
+  margin: 0 0 16px;
+  padding: 13px 15px;
+  border-radius: 14px;
+  background: var(--accent-soft);
+  color: var(--accent-dark);
+  line-height: 1.55;
+  font-size: .92rem;
+}

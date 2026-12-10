@@ -5,6 +5,7 @@ Website sederhana untuk menghitung Harga Pokok Penjualan (HPP) menu cafe per por
 ## Fitur
 
 - Tambah dan hapus bahan
+- Isi bahan dan bumbu otomatis dari nama menu yang dikenal, misalnya Spaghetti, Nasi Goreng, Ayam Geprek, Burger, dan Matcha Latte; harga kemasan tetap diisi manual sesuai harga pasar
 - Hitung biaya bahan dari isi dan harga kemasan
 - Mode Budomari atau Non-budomari per bahan; Non-budomari adalah default untuk bahan yang seluruhnya terpakai
 - Cadangan waste dan biaya lain per porsi
