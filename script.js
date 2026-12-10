@@ -1567,8 +1567,8 @@ function effectiveUnitPrice(master) {
   return numberValue(master.packPrice) / (pack.size * budomari / 100);
 }
 
-function buildSyncPayload() {
-  const masters = appState.masterIngredients.map((master) => ({
+function buildMasterPayload() {
+  return appState.masterIngredients.filter((master) => String(master.name || "").trim()).map((master) => ({
     name: master.name,
     unit: normalizeBaseUnit(master.unit),
     unitPrice: effectiveUnitPrice(master),
@@ -1581,6 +1581,10 @@ function buildSyncPayload() {
     budomari: master.budomari ?? 100,
     useBudomari: Boolean(master.useBudomari)
   }));
+}
+
+function buildSyncPayload() {
+  const masters = buildMasterPayload();
   const menus = appState.menus.map((menu) => {
     return {
       name: menu.menuName,
@@ -1643,6 +1647,35 @@ async function syncToGoogleSheets() {
 
 document.querySelector("#syncSheetsButton").addEventListener("click", syncToGoogleSheets);
 document.querySelector("#syncSheetsButtonBottom").addEventListener("click", syncToGoogleSheets);
+
+function setMasterSyncStatus(message) {
+  const el = document.querySelector("#masterSyncStatus");
+  if (el) el.textContent = message;
+}
+
+async function syncMasterToGoogleSheets() {
+  if (syncInProgress) return;
+  const masterIngredients = buildMasterPayload();
+  if (!masterIngredients.length) { setMasterSyncStatus("Belum ada master bahan yang diisi."); return; }
+  syncInProgress = true;
+  const button = document.querySelector("#syncMasterButton");
+  if (button) button.disabled = true;
+  setMasterSyncStatus("Mengirim master bahan ke Google Sheets...");
+  try {
+    const data = await postToAppsScript({
+      action: "syncMasterIngredients",
+      token: syncTokenInput.value.trim(),
+      masterIngredients
+    });
+    setMasterSyncStatus(`Berhasil input master bahan ke spreadsheet: ${data.masterCount} bahan pada ${new Date().toLocaleString("id-ID")}.`);
+  } catch (error) {
+    setMasterSyncStatus(`Gagal input master bahan: ${error.message}`);
+  } finally {
+    syncInProgress = false;
+    if (button) button.disabled = false;
+  }
+}
+document.querySelector("#syncMasterButton").addEventListener("click", syncMasterToGoogleSheets);
 function setStockSyncStatus(message) {
   const el = document.querySelector("#stockSyncStatus");
   if (el) el.textContent = message;

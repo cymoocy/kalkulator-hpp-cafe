@@ -18,6 +18,7 @@ function doPost(e) {
     const payload = JSON.parse((e && e.postData && e.postData.contents) || "{}");
     if (!payload.token || payload.token !== SYNC_TOKEN) return jsonResponse({ ok: false, error: "Token sinkron salah." });
     if (payload.action === "pullPrices") return pullPrices();
+    if (payload.action === "syncMasterIngredients") return syncMasterIngredients(payload);
     if (payload.action === "syncStockOpname") return syncStockOpname(payload);
     if (payload.action !== "sync") return jsonResponse({ ok: false, error: "Action tidak dikenal." });
     return syncCalculator(payload);
@@ -35,24 +36,7 @@ function syncCalculator(payload) {
     if (!masterSheet) throw new Error("Tab Master_Bahan tidak ditemukan.");
     const incomingMasters = Array.isArray(payload.masterIngredients) ? payload.masterIngredients : [];
     const menus = Array.isArray(payload.menus) ? payload.menus : [];
-    const existingMasters = readExistingMasters(masterSheet);
-    const incomingKeys = {};
-    incomingMasters.forEach(function(m) { incomingKeys[normalizeName(m.name)] = true; });
-    let nextCode = existingMasters.nextCode;
-    const masterRows = incomingMasters.map(function(master) {
-      const existing = existingMasters.byName[normalizeName(master.name)] || {};
-      const packNote = "Kemasan " + master.packSize + " " + master.unit + " = Rp" +
-        Math.round(Number(master.packPrice || 0)).toLocaleString("id-ID") +
-        (master.useBudomari ? "; budomari " + master.budomari + "%" : "; non-budomari");
-      return [existing.code || ("B" + String(nextCode++).padStart(3, "0")), master.name, master.unit,
-        Number(master.unitPrice || 0), existing.stockMinimum || defaultStockMinimum(master.unit),
-        existing.supplier || "", existing.note && existing.note.indexOf("Kemasan ") !== 0 ? existing.note : packNote];
-    });
-    existingMasters.rows.forEach(function(row) {
-      if (!incomingKeys[normalizeName(row[1])] && String(row[1]).indexOf("CONTOH -") !== 0) masterRows.push(row);
-    });
-    masterSheet.getRange(2, 1, MAX_ROWS, 7).clearContent();
-    if (masterRows.length) masterSheet.getRange(2, 1, masterRows.length, 7).setValues(masterRows);
+    const masterRows = writeMasterIngredients(masterSheet, incomingMasters);
 
     const masterByName = {};
     incomingMasters.forEach(function(m) { masterByName[normalizeName(m.name)] = m; });
@@ -89,6 +73,45 @@ function syncCalculator(payload) {
       recipeCount: blocks.reduce(function(n, b) { return n + b.ingredients.length; }, 0),
       menuCount: blocks.length, syncedAt: new Date().toISOString() });
   } finally { lock.releaseLock(); }
+}
+
+function syncMasterIngredients(payload) {
+  const lock = LockService.getScriptLock(); lock.waitLock(30000);
+  try {
+    const ss = SpreadsheetApp.getActiveSpreadsheet();
+    const masterSheet = ss.getSheetByName(MASTER_SHEET);
+    if (!masterSheet) throw new Error("Tab Master_Bahan tidak ditemukan.");
+    const incomingMasters = (Array.isArray(payload.masterIngredients) ? payload.masterIngredients : [])
+      .filter(function(m) { return m && String(m.name || "").trim(); });
+    const masterRows = writeMasterIngredients(masterSheet, incomingMasters);
+    SpreadsheetApp.flush();
+    return jsonResponse({ ok: true, masterCount: incomingMasters.length,
+      totalMasterCount: masterRows.length, syncedAt: new Date().toISOString() });
+  } finally { lock.releaseLock(); }
+}
+
+// Upsert master bahan saja: bahan lama yang tidak dikirim tetap dipertahankan,
+// kode/stok minimum/supplier/catatan manual bahan yang sama juga dipertahankan.
+function writeMasterIngredients(masterSheet, incomingMasters) {
+  const existingMasters = readExistingMasters(masterSheet);
+  const incomingKeys = {};
+  incomingMasters.forEach(function(m) { incomingKeys[normalizeName(m.name)] = true; });
+  let nextCode = existingMasters.nextCode;
+  const masterRows = incomingMasters.map(function(master) {
+    const existing = existingMasters.byName[normalizeName(master.name)] || {};
+    const packNote = "Kemasan " + master.packSize + " " + master.unit + " = Rp" +
+      Math.round(Number(master.packPrice || 0)).toLocaleString("id-ID") +
+      (master.useBudomari ? "; budomari " + master.budomari + "%" : "; non-budomari");
+    return [existing.code || ("B" + String(nextCode++).padStart(3, "0")), master.name, master.unit,
+      Number(master.unitPrice || 0), existing.stockMinimum || defaultStockMinimum(master.unit),
+      existing.supplier || "", existing.note && existing.note.indexOf("Kemasan ") !== 0 ? existing.note : packNote];
+  });
+  existingMasters.rows.forEach(function(row) {
+    if (!incomingKeys[normalizeName(row[1])] && String(row[1]).indexOf("CONTOH -") !== 0) masterRows.push(row);
+  });
+  masterSheet.getRange(2, 1, MAX_ROWS, 7).clearContent();
+  if (masterRows.length) masterSheet.getRange(2, 1, masterRows.length, 7).setValues(masterRows);
+  return masterRows;
 }
 
 function parseHppBlocks(sheet) {

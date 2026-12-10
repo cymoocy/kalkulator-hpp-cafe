@@ -4,7 +4,7 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>Kalkulator HPP Cafe</title>
-  <link rel="stylesheet" href="style.css?v=stock-opname-manual-20261211">
+  <link rel="stylesheet" href="style.css?v=master-button-spacing-20261211">
 </head>
 <body>
   <header class="hero">
@@ -183,6 +183,10 @@
         <tbody id="masterRows"></tbody>
       </table>
     </div>
+    <div class="sync-bottom-actions">
+      <button id="syncMasterButton" class="sync-big-button" type="button">Input Master Bahan ke Spreadsheet</button>
+    </div>
+    <p id="masterSyncStatus" class="recipe-status">Master bahan belum diinput ke spreadsheet dari browser ini.</p>
   </section>
 
   <section class="card stock-card">
@@ -226,6 +230,6 @@
     <p id="syncStatusBottom" class="recipe-status">Belum sinkron di browser ini.</p>
   </section>
 
-  <script src="script.js?v=stock-opname-manual-20261211"></script>
+  <script src="script.js?v=master-button-spacing-20261211"></script>
 </body>
 </html>
