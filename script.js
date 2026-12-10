@@ -682,6 +682,7 @@ function calculate() {
 
   saveAppState();
   renderMenuTabs();
+  if (typeof scheduleAutoSync === "function") scheduleAutoSync();
 }
 
 function syncFields() {
@@ -908,14 +909,25 @@ const SYNC_SETTINGS_KEY = "kalkulator-hpp-cafe-sync-settings-v1";
 const syncEndpointInput = document.querySelector("#syncEndpoint");
 const syncTokenInput = document.querySelector("#syncToken");
 const syncStatus = document.querySelector("#syncStatus");
+const syncStatusBottom = document.querySelector("#syncStatusBottom");
+const autoSyncToggle = document.querySelector("#autoSyncToggle");
+let autoSyncTimer = null;
+let syncInProgress = false;
+let calculatorReady = false;
+
+function setSyncStatus(message) {
+  syncStatus.textContent = message;
+  if (syncStatusBottom) syncStatusBottom.textContent = message;
+}
 
 function loadSyncSettings() {
   try {
     const saved = JSON.parse(localStorage.getItem(SYNC_SETTINGS_KEY)) || {};
     syncEndpointInput.value = saved.endpoint || "";
     syncTokenInput.value = saved.token || "";
+    autoSyncToggle.checked = Boolean(saved.autoSync);
     if (saved.lastSyncedAt) {
-      syncStatus.textContent = `Terakhir sinkron: ${new Date(saved.lastSyncedAt).toLocaleString("id-ID")}.`;
+      setSyncStatus(`Terakhir sinkron: ${new Date(saved.lastSyncedAt).toLocaleString("id-ID")}.`);
     }
   } catch {}
 }
@@ -928,6 +940,7 @@ function saveSyncSettings(extra = {}) {
     ...current,
     endpoint: syncEndpointInput.value.trim(),
     token: syncTokenInput.value.trim(),
+    autoSync: autoSyncToggle.checked,
     ...extra
   }));
 }
@@ -994,26 +1007,44 @@ async function postToAppsScript(payload) {
   return data;
 }
 
-document.querySelector("#syncSheetsButton").addEventListener("click", async (event) => {
-  const button = event.currentTarget;
-  button.disabled = true;
-  syncStatus.textContent = "Mengirim master bahan, resep, dan menu ke Google Sheets...";
+async function syncToGoogleSheets() {
+  if (syncInProgress) return;
+  syncInProgress = true;
+  const buttons = [document.querySelector("#syncSheetsButton"), document.querySelector("#syncSheetsButtonBottom")];
+  buttons.forEach((button) => { if (button) button.disabled = true; });
+  setSyncStatus("Mengirim master bahan, resep, dan menu ke Google Sheets...");
   try {
     const data = await postToAppsScript(buildSyncPayload());
     const lastSyncedAt = new Date().toISOString();
     saveSyncSettings({ lastSyncedAt });
-    syncStatus.textContent = `Berhasil sinkron ${data.menuCount} menu, ${data.recipeCount} baris resep, dan ${data.masterCount} master bahan pada ${new Date(lastSyncedAt).toLocaleString("id-ID")}.`;
+    setSyncStatus(`Berhasil input ke spreadsheet: ${data.menuCount} menu, ${data.recipeCount} baris resep, dan ${data.masterCount} master bahan pada ${new Date(lastSyncedAt).toLocaleString("id-ID")}.`);
   } catch (error) {
-    syncStatus.textContent = `Gagal sinkron: ${error.message}`;
+    setSyncStatus(`Gagal input ke spreadsheet: ${error.message}`);
   } finally {
-    button.disabled = false;
+    syncInProgress = false;
+    buttons.forEach((button) => { if (button) button.disabled = false; });
   }
+}
+
+function scheduleAutoSync() {
+  if (!calculatorReady || !autoSyncToggle.checked || !syncEndpointInput.value.trim() || !syncTokenInput.value.trim()) return;
+  window.clearTimeout(autoSyncTimer);
+  setSyncStatus("Ada perubahan. Sinkron otomatis sebentar lagi...");
+  autoSyncTimer = window.setTimeout(syncToGoogleSheets, 2500);
+}
+
+document.querySelector("#syncSheetsButton").addEventListener("click", syncToGoogleSheets);
+document.querySelector("#syncSheetsButtonBottom").addEventListener("click", syncToGoogleSheets);
+autoSyncToggle.addEventListener("change", () => {
+  saveSyncSettings();
+  if (autoSyncToggle.checked) scheduleAutoSync();
+  else setSyncStatus("Sinkron otomatis mati. Klik Input ke Spreadsheet setelah selesai input.");
 });
 
 document.querySelector("#pullPricesButton").addEventListener("click", async (event) => {
   const button = event.currentTarget;
   button.disabled = true;
-  syncStatus.textContent = "Mengambil harga master bahan dari Google Sheets...";
+  setSyncStatus("Mengambil harga master bahan dari Google Sheets...");
   try {
     const data = await postToAppsScript({ action: "pullPrices", token: syncTokenInput.value.trim() });
     let updated = 0;
@@ -1030,9 +1061,9 @@ document.querySelector("#pullPricesButton").addEventListener("click", async (eve
     renderIngredients();
     renderMaster();
     calculate();
-    syncStatus.textContent = `Harga ${updated} bahan berhasil diperbarui dari Google Sheets.`;
+    setSyncStatus(`Harga ${updated} bahan berhasil diperbarui dari Google Sheets.`);
   } catch (error) {
-    syncStatus.textContent = `Gagal mengambil harga: ${error.message}`;
+    setSyncStatus(`Gagal mengambil harga: ${error.message}`);
   } finally {
     button.disabled = false;
   }
@@ -1046,3 +1077,4 @@ syncFields();
 renderIngredients();
 renderMaster();
 calculate();
+calculatorReady = true;

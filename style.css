@@ -224,3 +224,32 @@ button:disabled { opacity: .55; cursor: wait; }
 @media (max-width: 900px) {
   .sync-grid { grid-template-columns: 1fr; }
 }
+
+.sync-bottom-card {
+  max-width: 1240px;
+  margin: 0 auto 48px;
+  width: calc(100% - 48px);
+  text-align: center;
+}
+.sync-bottom-card h2 { margin-bottom: 8px; }
+.sync-bottom-card p { color: var(--muted); line-height: 1.6; }
+.sync-bottom-actions {
+  display: grid;
+  justify-items: center;
+  gap: 14px;
+  margin: 20px 0 8px;
+}
+.sync-big-button {
+  font-size: 1.05rem;
+  padding: 16px 34px;
+  border-radius: 999px;
+}
+.auto-sync-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  font-weight: 700;
+  color: var(--text);
+  cursor: pointer;
+}
+.auto-sync-toggle input { width: auto; }
