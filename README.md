@@ -17,3 +17,4 @@ Lalu buka http://localhost:8000
 - `index.html` — struktur halaman
 - `style.css` — tampilan
 - `script.js` — interaksi
+> Status: Starter HTML sudah terhubung dan berhasil diedit Muse langsung dari web GitHub.
