@@ -1,6 +1,8 @@
 const STORAGE_KEY = "kalkulator-hpp-cafe-v1";
+const APP_STORAGE_KEY = "kalkulator-hpp-cafe-v2";
 
 const exampleState = {
+  id: "menu-kopi-susu",
   menuName: "Kopi Susu",
   sellingPrice: 18000,
   targetMargin: 60,
@@ -364,21 +366,36 @@ function updateRecipeStatus(message) {
 }
 
 function applyRecipe(recipe) {
-  state.ingredients = recipe.ingredients.map(([name, used, unit, packSize, budomari]) => ({
-    name,
-    used,
-    unit,
-    packSize,
-    packPrice: 0,
-    budomari,
-    useBudomari: budomari < 100
-  }));
+  state.ingredients = recipe.ingredients.map(([name, used, unit, packSize, budomari]) => {
+    const ingredient = {
+      name,
+      used,
+      unit,
+      packSize,
+      packPrice: 0,
+      budomari,
+      useBudomari: budomari < 100,
+      masterId: null
+    };
+    const master = findMasterByName(name);
+    if (master) {
+      ingredient.masterId = master.id;
+      ingredient.unit = master.unit;
+      ingredient.packSize = master.packSize;
+      ingredient.packPrice = master.packPrice;
+      ingredient.budomari = master.budomari;
+      ingredient.useBudomari = master.useBudomari;
+    } else {
+      syncIngredientToMaster(ingredient);
+    }
+    return ingredient;
+  });
   state.autoRecipeKey = recipe.key;
   renderIngredients();
   calculate();
   updateRecipeStatus(recipe.generated
     ? `Bahan ${recipe.name} sudah disusun otomatis dari nama menunya (${recipe.ingredients.length} bahan). Ini patokan awal, jadi cek lagi takaran/bumbunya lalu isi harga kemasan sesuai harga pasar di tempatmu.`
-    : `Bahan ${recipe.name} sudah diisi otomatis (${recipe.ingredients.length} bahan). Tinggal sesuaikan takaran dan isi harga kemasan sesuai harga pasar di tempatmu.`);
+    : `Bahan ${recipe.name} sudah diisi otomatis (${recipe.ingredients.length} bahan). Tinggal sesuaikan takaran dan isi harga kemasan sesuai harga pasar di tempatmu. Harga yang sudah ada di master bahan otomatis dipakai lagi.`);
 }
 
 function autoFillRecipe(force = false) {
@@ -392,7 +409,126 @@ function autoFillRecipe(force = false) {
   return true;
 }
 
-let state = loadState();
+function numberValue(value) {
+  const number = Number(value);
+  return Number.isFinite(number) && number > 0 ? number : 0;
+}
+
+function uid(prefix = "id") {
+  return `${prefix}-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+function normalizeMenu(menu) {
+  const normalized = { ...structuredClone(exampleState), ...menu };
+  normalized.id = normalized.id || uid("menu");
+  normalized.ingredients = (Array.isArray(normalized.ingredients) ? normalized.ingredients : []).map((ingredient) => ({
+    budomari: 100,
+    useBudomari: Number(ingredient.budomari ?? 100) < 100,
+    masterId: null,
+    ...ingredient
+  }));
+  return normalized;
+}
+
+function masterFromIngredient(ingredient) {
+  return {
+    id: ingredient.masterId || uid("bahan"),
+    name: ingredient.name || "Bahan baru",
+    unit: ingredient.unit || "pcs",
+    packSize: numberValue(ingredient.packSize) || 1,
+    packPrice: numberValue(ingredient.packPrice),
+    budomari: ingredient.budomari ?? 100,
+    useBudomari: Boolean(ingredient.useBudomari),
+    updatedAt: new Date().toISOString()
+  };
+}
+
+function buildMasterFromMenus(menus) {
+  const masters = [];
+  menus.forEach((menu) => {
+    menu.ingredients.forEach((ingredient) => {
+      const key = normalizeMenuName(ingredient.name);
+      let master = masters.find((item) => normalizeMenuName(item.name) === key);
+      if (!master) {
+        master = masterFromIngredient(ingredient);
+        masters.push(master);
+      } else if (!master.packPrice && ingredient.packPrice) {
+        Object.assign(master, masterFromIngredient({ ...ingredient, masterId: master.id }));
+      }
+      ingredient.masterId = master.id;
+    });
+  });
+  return masters;
+}
+
+function loadAppState() {
+  try {
+    const saved = JSON.parse(localStorage.getItem(APP_STORAGE_KEY));
+    if (saved && Array.isArray(saved.menus) && saved.menus.length) {
+      saved.menus = saved.menus.map(normalizeMenu);
+      saved.masterIngredients = Array.isArray(saved.masterIngredients) ? saved.masterIngredients : buildMasterFromMenus(saved.menus);
+      saved.activeMenuId = saved.menus.some((menu) => menu.id === saved.activeMenuId) ? saved.activeMenuId : saved.menus[0].id;
+      return saved;
+    }
+  } catch {}
+
+  let firstMenu = normalizeMenu(structuredClone(exampleState));
+  try {
+    const legacy = JSON.parse(localStorage.getItem(STORAGE_KEY));
+    if (legacy && Array.isArray(legacy.ingredients)) firstMenu = normalizeMenu(legacy);
+  } catch {}
+  const menus = [firstMenu];
+  return {
+    menus,
+    activeMenuId: firstMenu.id,
+    masterIngredients: buildMasterFromMenus(menus)
+  };
+}
+
+let appState = loadAppState();
+let state = appState.menus.find((menu) => menu.id === appState.activeMenuId) || appState.menus[0];
+
+function saveAppState() {
+  appState.activeMenuId = state.id;
+  localStorage.setItem(APP_STORAGE_KEY, JSON.stringify(appState));
+}
+
+function findMasterByName(name) {
+  const key = normalizeMenuName(name);
+  return appState.masterIngredients.find((master) => normalizeMenuName(master.name) === key) || null;
+}
+
+function syncIngredientToMaster(ingredient) {
+  let master = appState.masterIngredients.find((item) => item.id === ingredient.masterId) || findMasterByName(ingredient.name);
+  if (!master) {
+    master = masterFromIngredient(ingredient);
+    appState.masterIngredients.push(master);
+  } else {
+    master.name = ingredient.name;
+    master.unit = ingredient.unit;
+    master.packSize = numberValue(ingredient.packSize) || 1;
+    master.packPrice = numberValue(ingredient.packPrice);
+    master.budomari = ingredient.budomari ?? 100;
+    master.useBudomari = Boolean(ingredient.useBudomari);
+    master.updatedAt = new Date().toISOString();
+  }
+  ingredient.masterId = master.id;
+  return master;
+}
+
+function applyMasterToIngredients(master) {
+  appState.menus.forEach((menu) => {
+    menu.ingredients.forEach((ingredient) => {
+      if (ingredient.masterId !== master.id) return;
+      ingredient.name = master.name;
+      ingredient.unit = master.unit;
+      ingredient.packSize = master.packSize;
+      ingredient.packPrice = master.packPrice;
+      ingredient.budomari = master.budomari;
+      ingredient.useBudomari = master.useBudomari;
+    });
+  });
+}
 
 const fields = {
   menuName: document.querySelector("#menuName"),
@@ -423,10 +559,6 @@ function loadState() {
   }
 }
 
-function numberValue(value) {
-  const number = Number(value);
-  return Number.isFinite(number) && number > 0 ? number : 0;
-}
 
 function escapeHtml(value) {
   return String(value).replace(/[&<>"']/g, (char) => ({
@@ -467,42 +599,80 @@ function setText(id, value) {
   document.querySelector(id).textContent = value;
 }
 
-function calculate() {
-  const ingredientSubtotal = state.ingredients.reduce((total, item) => total + ingredientCost(item), 0);
-  const waste = ingredientSubtotal * numberValue(state.wastePercent) / 100;
-  const hpp = ingredientSubtotal + waste + numberValue(state.otherCost);
-  const sellingPrice = numberValue(state.sellingPrice);
+function computeMenu(menu) {
+  const ingredientSubtotal = menu.ingredients.reduce((total, item) => total + ingredientCost(item), 0);
+  const waste = ingredientSubtotal * numberValue(menu.wastePercent) / 100;
+  const hpp = ingredientSubtotal + waste + numberValue(menu.otherCost);
+  const sellingPrice = numberValue(menu.sellingPrice);
   const margin = sellingPrice - hpp;
   const marginPercent = sellingPrice ? margin / sellingPrice * 100 : 0;
-  const targetMargin = Math.min(numberValue(state.targetMargin), 95);
+  const targetMargin = Math.min(numberValue(menu.targetMargin), 95);
   const recommended = hpp && targetMargin < 100
     ? Math.ceil((hpp / (1 - targetMargin / 100)) / 500) * 500
     : 0;
-  const portions = numberValue(state.portionsPerDay);
+  const portions = numberValue(menu.portionsPerDay);
   const dailyGross = margin * portions;
-  const dailyNet = dailyGross - numberValue(state.fixedDailyCost);
-  const breakEven = margin > 0 ? Math.ceil(numberValue(state.fixedDailyCost) / margin) : null;
+  const dailyNet = dailyGross - numberValue(menu.fixedDailyCost);
+  const breakEven = margin > 0 ? Math.ceil(numberValue(menu.fixedDailyCost) / margin) : null;
+  return { ingredientSubtotal, waste, hpp, sellingPrice, margin, marginPercent, recommended, dailyGross, dailyNet, breakEven };
+}
 
+function renderMenuTabs() {
+  const tabs = document.querySelector("#menuTabs");
+  if (!tabs) return;
+  tabs.innerHTML = appState.menus.map((menu) => {
+    const result = computeMenu(menu);
+    return `<button type="button" class="menu-tab ${menu.id === state.id ? "active" : ""}" data-menu-id="${menu.id}">
+      <span>${escapeHtml(menu.menuName || "Menu tanpa nama")}</span>
+      <small>HPP ${rupiah.format(result.hpp)} · Margin ${result.marginPercent.toFixed(0)}%</small>
+    </button>`;
+  }).join("");
+}
+
+function renderMaster() {
+  const body = document.querySelector("#masterRows");
+  if (!body) return;
+  body.innerHTML = appState.masterIngredients.map((master, index) => `
+    <tr>
+      <td><input data-master-index="${index}" data-master-key="name" type="text" value="${escapeHtml(master.name)}"></td>
+      <td><input data-master-index="${index}" data-master-key="unit" type="text" value="${escapeHtml(master.unit)}"></td>
+      <td><input data-master-index="${index}" data-master-key="packSize" type="number" min="0" step="any" value="${master.packSize}"></td>
+      <td><input data-master-index="${index}" data-master-key="packPrice" type="number" min="0" step="100" value="${master.packPrice}"></td>
+      <td>
+        <select data-master-index="${index}" data-master-key="mode">
+          <option value="non-budomari" ${master.useBudomari ? "" : "selected"}>Non-budomari</option>
+          <option value="budomari" ${master.useBudomari ? "selected" : ""}>Budomari</option>
+        </select>
+      </td>
+      <td><input data-master-index="${index}" data-master-key="budomari" type="number" min="0" max="100" step="0.5" value="${master.budomari ?? 100}" ${master.useBudomari ? "" : "disabled"}></td>
+      <td class="updated-at">${master.updatedAt ? new Date(master.updatedAt).toLocaleDateString("id-ID") : "-"}</td>
+      <td><button class="remove" type="button" data-remove-master="${index}" aria-label="Hapus bahan master">×</button></td>
+    </tr>
+  `).join("");
+}
+
+function calculate() {
+  const result = computeMenu(state);
   setText("#resultMenuName", state.menuName || "menu");
-  setText("#hppResult", rupiah.format(hpp));
-  setText("#ingredientSubtotal", rupiah.format(ingredientSubtotal));
-  setText("#wasteResult", rupiah.format(waste));
-  setText("#marginResult", rupiah.format(margin));
-  setText("#marginPercentResult", `${marginPercent.toFixed(1).replace(".", ",")}%`);
-  setText("#recommendedPrice", rupiah.format(recommended));
-  setText("#dailyGross", rupiah.format(dailyGross));
-  setText("#dailyNet", rupiah.format(dailyNet));
-  setText("#breakEven", breakEven === null ? "Tidak tercapai" : `${breakEven} porsi/hari`);
+  setText("#hppResult", rupiah.format(result.hpp));
+  setText("#ingredientSubtotal", rupiah.format(result.ingredientSubtotal));
+  setText("#wasteResult", rupiah.format(result.waste));
+  setText("#marginResult", rupiah.format(result.margin));
+  setText("#marginPercentResult", `${result.marginPercent.toFixed(1).replace(".", ",")}%`);
+  setText("#recommendedPrice", rupiah.format(result.recommended));
+  setText("#dailyGross", rupiah.format(result.dailyGross));
+  setText("#dailyNet", rupiah.format(result.dailyNet));
+  setText("#breakEven", result.breakEven === null ? "Tidak tercapai" : `${result.breakEven} porsi/hari`);
 
   const status = document.querySelector("#marginStatus");
   status.className = "status";
-  if (margin <= 0) {
+  if (result.margin <= 0) {
     status.classList.add("bad");
     status.textContent = "Harga jual belum menutup HPP. Naikkan harga atau turunkan biaya bahan.";
-  } else if (marginPercent < 40) {
+  } else if (result.marginPercent < 40) {
     status.classList.add("warn");
     status.textContent = "Margin masih tipis untuk cafe. Cek lagi harga bahan dan harga jualnya.";
-  } else if (marginPercent < 60) {
+  } else if (result.marginPercent < 60) {
     status.classList.add("good");
     status.textContent = "Margin sudah cukup sehat, selama volume penjualan dan biaya tetapnya terkendali.";
   } else {
@@ -510,7 +680,8 @@ function calculate() {
     status.textContent = "Margin kuat. Pastikan kualitas dan porsinya tetap konsisten.";
   }
 
-  localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+  saveAppState();
+  renderMenuTabs();
 }
 
 function syncFields() {
@@ -536,12 +707,15 @@ rows.addEventListener("input", (event) => {
   const ingredient = state.ingredients[Number(input.dataset.index)];
   const key = input.dataset.key;
   state.autoRecipeKey = null;
+  if (key === "name") ingredient.masterId = null;
   if (key === "mode") {
     ingredient.useBudomari = input.value === "budomari";
   } else {
     ingredient[key] = ["name", "unit"].includes(key) ? input.value : numberValue(input.value);
   }
+  if (key !== "used") syncIngredientToMaster(ingredient);
   renderIngredients();
+  renderMaster();
   calculate();
   const replacement = rows.querySelector(`[data-index="${input.dataset.index}"][data-key="${key}"]`);
   replacement.focus();
@@ -563,19 +737,173 @@ document.querySelector("#autoRecipeButton").addEventListener("click", () => {
 });
 
 document.querySelector("#addIngredientButton").addEventListener("click", () => {
-  state.ingredients.push({ name: "Bahan baru", used: 1, unit: "pcs", packSize: 1, packPrice: 0, budomari: 100, useBudomari: false });
+  const ingredient = { name: "Bahan baru", used: 1, unit: "pcs", packSize: 1, packPrice: 0, budomari: 100, useBudomari: false, masterId: null };
+  syncIngredientToMaster(ingredient);
+  state.ingredients.push(ingredient);
   renderIngredients();
+  renderMaster();
   calculate();
 });
 
 document.querySelector("#resetButton").addEventListener("click", () => {
-  state = structuredClone(exampleState);
-  state.autoRecipeKey = null;
+  const activeId = state.id;
+  Object.assign(state, structuredClone(exampleState), { id: activeId, autoRecipeKey: null });
+  state.ingredients.forEach((ingredient) => {
+    const master = findMasterByName(ingredient.name);
+    if (master) {
+      ingredient.masterId = master.id;
+      ingredient.unit = master.unit;
+      ingredient.packSize = master.packSize;
+      ingredient.packPrice = master.packPrice;
+      ingredient.budomari = master.budomari;
+      ingredient.useBudomari = master.useBudomari;
+    } else {
+      syncIngredientToMaster(ingredient);
+    }
+  });
   syncFields();
   renderIngredients();
+  renderMaster();
   calculate();
+});
+
+
+function switchMenu(menuId) {
+  const menu = appState.menus.find((item) => item.id === menuId);
+  if (!menu) return;
+  state = menu;
+  appState.activeMenuId = menu.id;
+  syncFields();
+  renderIngredients();
+  renderMaster();
+  calculate();
+  updateRecipeStatus(`Menu aktif: ${state.menuName || "Menu tanpa nama"}. Ketik nama menu lain untuk mengganti bahan otomatis, atau klik menu di daftar untuk berpindah.`);
+}
+
+document.querySelector("#menuTabs").addEventListener("click", (event) => {
+  const button = event.target.closest("[data-menu-id]");
+  if (button) switchMenu(button.dataset.menuId);
+});
+
+document.querySelector("#newMenuButton").addEventListener("click", () => {
+  const menu = normalizeMenu({
+    id: uid("menu"),
+    menuName: "Menu baru",
+    sellingPrice: 0,
+    targetMargin: 60,
+    otherCost: 0,
+    wastePercent: 0,
+    fixedDailyCost: state.fixedDailyCost,
+    portionsPerDay: state.portionsPerDay,
+    autoRecipeKey: null,
+    ingredients: [{ name: "Bahan baru", used: 1, unit: "pcs", packSize: 1, packPrice: 0, budomari: 100, useBudomari: false, masterId: null }]
+  });
+  appState.menus.push(menu);
+  switchMenu(menu.id);
+  document.querySelector("#menuName").focus();
+  document.querySelector("#menuName").select();
+});
+
+document.querySelector("#duplicateMenuButton").addEventListener("click", () => {
+  const menu = structuredClone(state);
+  menu.id = uid("menu");
+  menu.menuName = `${state.menuName || "Menu"} copy`;
+  appState.menus.push(menu);
+  switchMenu(menu.id);
+});
+
+document.querySelector("#deleteMenuButton").addEventListener("click", () => {
+  if (appState.menus.length <= 1) {
+    window.alert("Minimal harus ada satu menu.");
+    return;
+  }
+  if (!window.confirm(`Hapus menu "${state.menuName}"? Master bahan tidak ikut terhapus.`)) return;
+  appState.menus = appState.menus.filter((menu) => menu.id !== state.id);
+  switchMenu(appState.menus[0].id);
+});
+
+document.querySelector("#addMasterButton").addEventListener("click", () => {
+  appState.masterIngredients.push({
+    id: uid("bahan"),
+    name: "Bahan master baru",
+    unit: "gram",
+    packSize: 1000,
+    packPrice: 0,
+    budomari: 100,
+    useBudomari: false,
+    updatedAt: new Date().toISOString()
+  });
+  renderMaster();
+  saveAppState();
+});
+
+const masterRows = document.querySelector("#masterRows");
+masterRows.addEventListener("input", (event) => {
+  const input = event.target.closest("[data-master-index][data-master-key]");
+  if (!input) return;
+  const master = appState.masterIngredients[Number(input.dataset.masterIndex)];
+  const key = input.dataset.masterKey;
+  if (key === "mode") master.useBudomari = input.value === "budomari";
+  else if (["name", "unit"].includes(key)) master[key] = input.value;
+  else master[key] = numberValue(input.value);
+  master.updatedAt = new Date().toISOString();
+  applyMasterToIngredients(master);
+  renderIngredients();
+  renderMaster();
+  calculate();
+  const replacement = masterRows.querySelector(`[data-master-index="${input.dataset.masterIndex}"][data-master-key="${key}"]`);
+  replacement.focus();
+  if (replacement.setSelectionRange) replacement.setSelectionRange(replacement.value.length, replacement.value.length);
+});
+
+masterRows.addEventListener("click", (event) => {
+  const button = event.target.closest("[data-remove-master]");
+  if (!button) return;
+  const [removed] = appState.masterIngredients.splice(Number(button.dataset.removeMaster), 1);
+  appState.menus.forEach((menu) => menu.ingredients.forEach((ingredient) => {
+    if (ingredient.masterId === removed.id) ingredient.masterId = null;
+  }));
+  renderMaster();
+  saveAppState();
+});
+
+document.querySelector("#exportButton").addEventListener("click", () => {
+  saveAppState();
+  const blob = new Blob([JSON.stringify(appState, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = "kalkulator-hpp-cafe-backup.json";
+  link.click();
+  URL.revokeObjectURL(url);
+});
+
+const importFile = document.querySelector("#importFile");
+document.querySelector("#importButton").addEventListener("click", () => importFile.click());
+importFile.addEventListener("change", async () => {
+  const file = importFile.files[0];
+  if (!file) return;
+  try {
+    const imported = JSON.parse(await file.text());
+    if (!Array.isArray(imported.menus) || !imported.menus.length) throw new Error("Format backup tidak valid");
+    imported.menus = imported.menus.map(normalizeMenu);
+    imported.masterIngredients = Array.isArray(imported.masterIngredients) ? imported.masterIngredients : buildMasterFromMenus(imported.menus);
+    imported.activeMenuId = imported.menus.some((menu) => menu.id === imported.activeMenuId) ? imported.activeMenuId : imported.menus[0].id;
+    appState = imported;
+    state = appState.menus.find((menu) => menu.id === appState.activeMenuId);
+    syncFields();
+    renderIngredients();
+    renderMaster();
+    calculate();
+    window.alert("Backup berhasil diimport.");
+  } catch {
+    window.alert("File backup tidak bisa dibaca. Pastikan file JSON hasil export dari kalkulator ini.");
+  } finally {
+    importFile.value = "";
+  }
 });
 
 syncFields();
 renderIngredients();
+renderMaster();
 calculate();

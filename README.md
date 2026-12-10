@@ -13,6 +13,9 @@ Website sederhana untuk menghitung Harga Pokok Penjualan (HPP) menu cafe per por
 - Rekomendasi harga jual berdasarkan target margin
 - Simulasi laba harian dan titik impas
 - Data tersimpan otomatis di browser
+- Multi-menu: simpan, duplikat, dan pindah antar-menu cafe
+- Master bahan: harga pasar dipakai bersama dan perubahan harga memperbarui semua menu terkait
+- Export/import backup JSON untuk pindah device
 
 ## Cara menjalankan
 

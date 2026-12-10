@@ -16,6 +16,21 @@
     <button id="resetButton" class="ghost" type="button">Reset contoh</button>
   </header>
 
+  <section class="card menu-toolbar">
+    <div>
+      <p class="eyebrow">Daftar menu cafe</p>
+      <div id="menuTabs" class="menu-tabs"></div>
+    </div>
+    <div class="toolbar-actions">
+      <button id="newMenuButton" type="button">+ Menu baru</button>
+      <button id="duplicateMenuButton" class="ghost" type="button">Duplikat</button>
+      <button id="deleteMenuButton" class="ghost danger" type="button">Hapus menu</button>
+      <button id="exportButton" class="ghost" type="button">Export backup</button>
+      <button id="importButton" class="ghost" type="button">Import backup</button>
+      <input id="importFile" type="file" accept="application/json,.json" hidden>
+    </div>
+  </section>
+
   <main class="layout">
     <section class="card">
       <h2>1. Menu</h2>
@@ -103,6 +118,34 @@
       <p class="formula">Rekomendasi harga dibulatkan ke atas ke kelipatan Rp500 terdekat.</p>
     </aside>
   </main>
+
+  <section class="card master-card">
+    <div class="section-title">
+      <div>
+        <p class="eyebrow">Harga pasar</p>
+        <h2>Master bahan</h2>
+        <p>Harga kemasan di sini dipakai bersama oleh semua menu. Kalau harga pasar berubah, ubah sekali di master bahan dan HPP menu terkait ikut berubah.</p>
+      </div>
+      <button id="addMasterButton" type="button">+ Tambah bahan master</button>
+    </div>
+    <div class="table-wrap master-wrap">
+      <table>
+        <thead>
+          <tr>
+            <th>Bahan</th>
+            <th>Satuan</th>
+            <th>Isi kemasan</th>
+            <th>Harga kemasan (Rp)</th>
+            <th>Mode bahan</th>
+            <th>Budomari (%)</th>
+            <th>Terakhir diubah</th>
+            <th></th>
+          </tr>
+        </thead>
+        <tbody id="masterRows"></tbody>
+      </table>
+    </div>
+  </section>
 
   <script src="script.js"></script>
 </body>
