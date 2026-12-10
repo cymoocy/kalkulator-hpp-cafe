@@ -522,3 +522,21 @@ input.pack-price-input::-webkit-inner-spin-button {
 
 input.money-input { text-align: right; font-variant-numeric: tabular-nums; appearance: textfield; -moz-appearance: textfield; }
 input.money-input::-webkit-outer-spin-button, input.money-input::-webkit-inner-spin-button { -webkit-appearance: none; appearance: none; margin: 0; }
+
+/* Satuan sederhana dan isi kemasan fleksibel */
+table.ingredient-table { min-width: 1120px; }
+table.master-table { min-width: 1040px; }
+td select.unit-select { min-width: 76px; }
+.pack-size-cell { display: grid; gap: 7px; min-width: 190px; }
+.pack-size-main, .pack-content-row {
+  display: grid;
+  grid-template-columns: minmax(72px, 1fr) minmax(92px, auto);
+  gap: 7px;
+  align-items: center;
+}
+.pack-size-main input, .pack-content-row input { min-width: 72px; text-align: right; font-variant-numeric: tabular-nums; }
+.pack-size-main select, .pack-content-row select { min-width: 92px; }
+.pack-content-row { grid-template-columns: auto minmax(64px, 1fr) minmax(76px, auto); }
+.pack-content-row span { color: var(--muted); font-size: .8rem; white-space: nowrap; }
+.pack-content-row select { min-width: 76px; }
+.cost.unit-warning { color: #fda4af; white-space: normal; }

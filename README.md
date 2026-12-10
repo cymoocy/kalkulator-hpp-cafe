@@ -8,6 +8,9 @@ Website sederhana untuk menghitung Harga Pokok Penjualan (HPP) menu cafe per por
 - Tambah dan hapus bahan per menu lewat tombol **Hapus** di kanan tiap baris Bahan per porsi (menghapus dari menu aktif saja, Master bahan tetap aman)
 - Isi bahan dan bumbu otomatis mengikuti nama menu cafe yang diketik, termasuk menu gabungan seperti Ayam Bakar Madu atau Nasi Udang Saus Padang; harga kemasan tetap diisi manual sesuai harga pasar
 - Hitung biaya bahan dari isi dan harga kemasan
+- Satuan dipakai disederhanakan menjadi **gr** (padat), **ml** (cairan), dan **pcs** (barang hitungan); data lama `gram` otomatis menjadi `gr`
+- Isi kemasan bisa dipilih **gr, kg, ml, liter, pcs, botol, pack, sachet,** atau **kaleng**. Konversi kg→gr dan liter→ml otomatis. Untuk botol/pack/sachet/kaleng, isi jumlah kemasan dan isi bersih per kemasan, misalnya `1 botol`, isi bersih `600 ml`; harga kemasan adalah harga untuk jumlah kemasan tersebut
+- Jika satuan dipakai dan isi kemasan tidak sejenis, biaya/porsi menampilkan **Cek satuan** dan tidak ikut dihitung sampai satuannya dibetulkan
 - Kolom **Harga kemasan** di Bahan per porsi dan Master bahan dibuat lebar tanpa spinner panah atas/bawah. Input harga (termasuk Harga jual, Biaya lain, Biaya tetap, dan harga kompetitor) memakai format rupiah Indonesia dengan titik pemisah ribuan dan koma desimal, misalnya `180.000` dan `12.500,50`; kursor tidak lompat saat mengetik karena baris yang sedang diedit tidak dirender ulang
 - Mode Budomari atau Non-budomari per bahan; Non-budomari adalah default untuk bahan yang seluruhnya terpakai
 - Cadangan waste dan biaya lain per porsi
@@ -65,3 +68,15 @@ Budomari adalah persentase bahan yang benar-benar terpakai setelah dibersihkan, 
 6. Klik **Sinkron ke Google Sheets**.
 
 Sinkronisasi mengisi `Master_Bahan`, `Resep_Detail`, dan `Menu_HPP` dengan cara upsert: menu dengan nama sama diperbarui, menu baru ditambahkan, dan menu lama yang tidak dikirim dari kalkulator tetap dipertahankan. Stok minimum, supplier, dan catatan master bahan yang sudah ada dipertahankan berdasarkan nama bahan. Baris contoh `CONTOH - ...` diganti data kalkulator.
+
+
+## Satuan dan isi kemasan
+
+Satuan bahan per porsi hanya **gr**, **ml**, atau **pcs**. Contoh isi kemasan:
+
+- Dipakai `100 gr`, kemasan `1 kg`, harga Rp50.000 → biaya Rp5.000/porsi.
+- Dipakai `20 ml`, kemasan `1 liter`, harga Rp20.000 → biaya Rp400/porsi.
+- Dipakai `1 pcs`, kemasan `30 pcs`, harga Rp60.000 → biaya Rp2.000/porsi.
+- Dipakai `30 ml`, kemasan `1 botol` dengan isi bersih `600 ml`, harga Rp12.000 → biaya Rp600/porsi.
+
+Saat sinkron ke Google Sheets, satuan yang dikirim selalu satuan dasar **gr/ml/pcs** dan harga per satuan dasar sudah termasuk konversi kemasan serta budomari.
