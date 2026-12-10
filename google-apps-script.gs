@@ -80,7 +80,39 @@ function syncCalculator(payload) {
     masterSheet.getRange(2, 1, MAX_ROWS, 7).clearContent();
     if (masterRows.length) masterSheet.getRange(2, 1, masterRows.length, 7).setValues(masterRows);
 
-    const recipeRows = [];
+    const incomingMenuKeys = {};
+    menus.forEach(function(menu) { incomingMenuKeys[normalizeName(menu.name)] = true; });
+
+    // Preserve menus/recipes already in the spreadsheet when they are not sent
+    // by the calculator. Incoming menus update the row with the same name;
+    // new menu names are appended instead of replacing older menus.
+    const existingMenuRows = menuSheet.getDataRange().getValues().slice(1)
+      .filter(function(row) { return row[0] && String(row[0]).indexOf("CONTOH -") !== 0; })
+      .map(function(row) { return { name: row[0], sellingPrice: Number(row[1] || 0) }; });
+    const finalMenus = [];
+    const finalMenuIndex = {};
+    existingMenuRows.forEach(function(menu) {
+      finalMenuIndex[normalizeName(menu.name)] = finalMenus.length;
+      finalMenus.push(menu);
+    });
+    menus.forEach(function(menu) {
+      const key = normalizeName(menu.name);
+      const incoming = { name: menu.name, sellingPrice: Number(menu.sellingPrice || 0) };
+      if (Object.prototype.hasOwnProperty.call(finalMenuIndex, key)) {
+        finalMenus[finalMenuIndex[key]] = incoming;
+      } else {
+        finalMenuIndex[key] = finalMenus.length;
+        finalMenus.push(incoming);
+      }
+    });
+
+    const preservedRecipeRows = recipeSheet.getDataRange().getValues().slice(1)
+      .filter(function(row) {
+        return row[0] && row[1] && String(row[0]).indexOf("CONTOH -") !== 0 && !incomingMenuKeys[normalizeName(row[0])];
+      })
+      .map(function(row) { return [row[0], row[1], Number(row[2] || 0), row[3]]; });
+
+    const recipeRows = preservedRecipeRows.slice();
     menus.forEach(function(menu) {
       (menu.ingredients || []).forEach(function(ingredient) {
         recipeRows.push([menu.name, ingredient.name, Number(ingredient.used || 0), ingredient.unit]);
@@ -100,11 +132,11 @@ function syncCalculator(payload) {
     }
 
     menuSheet.getRange(2, 1, MAX_ROWS, 5).clearContent();
-    if (menus.length) {
-      menuSheet.getRange(2, 1, menus.length, 2).setValues(menus.map(function(menu) {
+    if (finalMenus.length) {
+      menuSheet.getRange(2, 1, finalMenus.length, 2).setValues(finalMenus.map(function(menu) {
         return [menu.name, Number(menu.sellingPrice || 0)];
       }));
-      const menuFormulas = menus.map(function(_, index) {
+      const menuFormulas = finalMenus.map(function(_, index) {
         const row = index + 2;
         return [
           '=IF(A' + row + '="";"";SUMIF(Resep_Detail!$A:$A;A' + row + ';Resep_Detail!$F:$F))',
@@ -120,7 +152,7 @@ function syncCalculator(payload) {
       ok: true,
       masterCount: masterRows.length,
       recipeCount: recipeRows.length,
-      menuCount: menus.length,
+      menuCount: finalMenus.length,
       syncedAt: new Date().toISOString()
     });
   } finally {

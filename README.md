@@ -48,4 +48,4 @@ Budomari adalah persentase bahan yang benar-benar terpakai setelah dibersihkan, 
 5. Copy URL `/exec` dan token yang sama ke bagian Google Sheets di kalkulator.
 6. Klik **Sinkron ke Google Sheets**.
 
-Sinkronisasi mengisi `Master_Bahan`, `Resep_Detail`, dan `Menu_HPP`. Stok minimum, supplier, dan catatan master bahan yang sudah ada dipertahankan berdasarkan nama bahan. Baris contoh `CONTOH - ...` diganti data kalkulator.
+Sinkronisasi mengisi `Master_Bahan`, `Resep_Detail`, dan `Menu_HPP` dengan cara upsert: menu dengan nama sama diperbarui, menu baru ditambahkan, dan menu lama yang tidak dikirim dari kalkulator tetap dipertahankan. Stok minimum, supplier, dan catatan master bahan yang sudah ada dipertahankan berdasarkan nama bahan. Baris contoh `CONTOH - ...` diganti data kalkulator.
