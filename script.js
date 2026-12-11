@@ -229,6 +229,51 @@ recipeTemplates.push(
   { key:"lemon-tea", name:"Lemon Tea", aliases:["lemon tea","es teh lemon"], ingredients:[["Teh celup/bubuk teh",5,"gr",1000,100],["Lemon",30,"gr",1000,85],["Sirup gula",25,"ml",1000,100],["Air",200,"ml",1000,100],["Es batu",100,"gr",1000,100],["Cup + tutup",1,"pcs",1,100],["Sedotan",1,"pcs",1,100]] }
 );
 
+// Preset budomari patokan (cheat sheet 10 Des 2026). Ini angka aman buat
+// mulai ngitung, bukan hasil timbang dapur sendiri. Bahan kering/saus yang
+// kepakai semua masuk mode Non-budomari.
+const BUDOMARI_PRESETS = [
+  { pattern: /\b(bawang putih bubuk|bawang bombay bubuk|dried parsley|parsley kering|daun jeruk|kentang frozen|dada ayam fillet|ayam fillet dada)\b/, budomari: 100 },
+  { pattern: /\b(saus|kecap|garam|gula|tepung|beras|minyak|bubuk|kering|kaldu|merica|lada|oregano|wijen|baking powder|vanila|sirup|madu|santan|mayones|mentega|margarin|keju|susu|krim|air|es batu|cup|sedotan|kemasan|box|kerupuk|mie|bihun|pasta|spaghetti|roti|adonan)\b/, budomari: 100 },
+  { pattern: /\b(ayam paha utuh|paha ayam utuh|paha utuh)\b/, budomari: 70 },
+  { pattern: /\b(cabai rawit|cabe rawit)\b/, budomari: 92 },
+  { pattern: /\b(cabai merah besar|cabe merah besar|cabai merah|cabe merah|cabai|cabe)\b/, budomari: 85 },
+  { pattern: /\b(bawang merah|bawang putih|bawang bombay)\b/, budomari: 85 },
+  { pattern: /\b(sereh|serai)\b/, budomari: 45 },
+  { pattern: /\btelur\b/, budomari: 92, weightOnly: true },
+  { pattern: /\bkentang\b/, budomari: 80 },
+  { pattern: /\bwortel\b/, budomari: 85 },
+  { pattern: /\b(jahe|kunyit)\b/, budomari: 85 },
+  { pattern: /\blengkuas\b/, budomari: 80 },
+  { pattern: /\bjeruk nipis\b/, budomari: 45 },
+  { pattern: /\btomat\b/, budomari: 90 },
+  { pattern: /\bdaun bawang\b/, budomari: 75 },
+  { pattern: /\bseledri\b/, budomari: 70 }
+];
+
+function budomariPresetFor(name, unit) {
+  const normalized = normalizeMenuName(name);
+  if (!normalized || normalized === "bahan baru" || normalized === "bahan master baru") return null;
+  const preset = BUDOMARI_PRESETS.find((item) => item.pattern.test(normalized));
+  if (!preset) return null;
+  // Telur yang dihitung pcs sudah utuh per butir, cangkang tidak perlu
+  // dihitung lagi. Preset 92% hanya untuk telur yang ditimbang gram.
+  if (preset.weightOnly && normalizeBaseUnit(unit) !== "gr") return { budomari: 100, useBudomari: false };
+  return { budomari: preset.budomari, useBudomari: preset.budomari < 100 };
+}
+
+// Terapkan preset hanya kalau pengguna belum mengubah mode/persen manual.
+// Nilai master yang sudah ada tetap menang di applyRecipe.
+function applyBudomariPreset(item) {
+  if (!item || item.budomariManual) return false;
+  const preset = budomariPresetFor(item.name, item.unit);
+  if (!preset) return false;
+  item.budomari = preset.budomari;
+  item.useBudomari = preset.useBudomari;
+  item.budomariPreset = true;
+  return true;
+}
+
 function generateRecipe(menuName) {
   const normalized = normalizeMenuName(menuName);
   if (normalized.length < 3) return null;
@@ -377,6 +422,7 @@ function applyRecipe(recipe) {
       useBudomari: budomari < 100,
       masterId: null
     };
+    applyBudomariPreset(ingredient);
     const master = findMasterByName(name);
     if (master) {
       ingredient.masterId = master.id;
@@ -384,6 +430,8 @@ function applyRecipe(recipe) {
       ingredient.packPrice = master.packPrice;
       ingredient.budomari = master.budomari;
       ingredient.useBudomari = master.useBudomari;
+      ingredient.budomariManual = Boolean(master.budomariManual);
+      ingredient.budomariPreset = Boolean(master.budomariPreset);
     } else {
       syncIngredientToMaster(ingredient);
     }
@@ -738,6 +786,8 @@ function masterFromIngredient(ingredient) {
     packPrice: numberValue(ingredient.packPrice),
     budomari: ingredient.budomari ?? 100,
     useBudomari: Boolean(ingredient.useBudomari),
+    budomariManual: Boolean(ingredient.budomariManual),
+    budomariPreset: Boolean(ingredient.budomariPreset),
     updatedAt: new Date().toISOString()
   };
 }
@@ -818,6 +868,8 @@ function syncIngredientToMaster(ingredient) {
     master.packPrice = numberValue(ingredient.packPrice);
     master.budomari = ingredient.budomari ?? 100;
     master.useBudomari = Boolean(ingredient.useBudomari);
+    master.budomariManual = Boolean(ingredient.budomariManual);
+    master.budomariPreset = Boolean(ingredient.budomariPreset);
     master.updatedAt = new Date().toISOString();
   }
   ingredient.masterId = master.id;
@@ -833,6 +885,8 @@ function applyMasterToIngredients(master) {
       ingredient.packPrice = master.packPrice;
       ingredient.budomari = master.budomari;
       ingredient.useBudomari = master.useBudomari;
+      ingredient.budomariManual = Boolean(master.budomariManual);
+      ingredient.budomariPreset = Boolean(master.budomariPreset);
     });
   });
 }
@@ -1176,14 +1230,21 @@ rows.addEventListener("input", (event) => {
   if (key === "name") ingredient.masterId = null;
   if (key === "unit") {
     changeBaseUnit(ingredient, input.value);
+    applyBudomariPreset(ingredient);
   } else if (key === "packUnit") {
     changePackUnit(ingredient, input.value);
   } else if (key === "packContentUnit") {
     ingredient.packContentUnit = normalizeBaseUnit(input.value);
   } else if (key === "mode") {
     ingredient.useBudomari = input.value === "budomari";
+    ingredient.budomariManual = true;
+    ingredient.budomariPreset = false;
+    if (ingredient.useBudomari && numberValue(ingredient.budomari) >= 100) {
+      const preset = budomariPresetFor(ingredient.name, ingredient.unit);
+      if (preset && preset.budomari < 100) ingredient.budomari = preset.budomari;
+    }
     const budomariInput = input.closest("tr")?.querySelector('[data-key="budomari"]');
-    if (budomariInput) budomariInput.disabled = !ingredient.useBudomari;
+    if (budomariInput) { budomariInput.disabled = !ingredient.useBudomari; budomariInput.value = ingredient.budomari ?? 100; }
   } else if (key === "used") {
     ingredient.usedText = input.value;
     const parsed = parseQuantity(input.value);
@@ -1195,6 +1256,16 @@ rows.addEventListener("input", (event) => {
     ingredient.packPrice = formatMoneyInput(input);
   } else {
     ingredient[key] = key === "name" ? input.value : numberValue(input.value);
+    if (key === "name") {
+      if (applyBudomariPreset(ingredient)) {
+        const row = input.closest("tr");
+        const modeInput = row?.querySelector('[data-key="mode"]');
+        const budomariInput = row?.querySelector('[data-key="budomari"]');
+        if (modeInput) modeInput.value = ingredient.useBudomari ? "budomari" : "non-budomari";
+        if (budomariInput) { budomariInput.value = ingredient.budomari ?? 100; budomariInput.disabled = !ingredient.useBudomari; }
+      }
+    }
+    if (key === "budomari") { ingredient.budomariManual = true; ingredient.budomariPreset = false; }
   }
   if (key !== "used") {
     syncIngredientToMaster(ingredient);
@@ -1374,17 +1445,33 @@ masterRows.addEventListener("input", (event) => {
   const key = input.dataset.masterKey;
   if (key === "unit") {
     changeBaseUnit(master, input.value);
+    applyBudomariPreset(master);
   } else if (key === "packUnit") {
     changePackUnit(master, input.value);
   } else if (key === "packContentUnit") {
     master.packContentUnit = normalizeBaseUnit(input.value);
   } else if (key === "mode") {
     master.useBudomari = input.value === "budomari";
+    master.budomariManual = true;
+    master.budomariPreset = false;
+    if (master.useBudomari && numberValue(master.budomari) >= 100) {
+      const preset = budomariPresetFor(master.name, master.unit);
+      if (preset && preset.budomari < 100) master.budomari = preset.budomari;
+    }
     const budomariInput = input.closest("tr")?.querySelector('[data-master-key="budomari"]');
-    if (budomariInput) budomariInput.disabled = !master.useBudomari;
-  } else if (key === "name") master[key] = input.value;
+    if (budomariInput) { budomariInput.disabled = !master.useBudomari; budomariInput.value = master.budomari ?? 100; }
+  } else if (key === "name") {
+    master[key] = input.value;
+    if (applyBudomariPreset(master)) {
+      const row = input.closest("tr");
+      const modeInput = row?.querySelector('[data-master-key="mode"]');
+      const budomariInput = row?.querySelector('[data-master-key="budomari"]');
+      if (modeInput) modeInput.value = master.useBudomari ? "budomari" : "non-budomari";
+      if (budomariInput) { budomariInput.value = master.budomari ?? 100; budomariInput.disabled = !master.useBudomari; }
+    }
+  }
   else if (key === "packPrice") master.packPrice = formatMoneyInput(input);
-  else master[key] = numberValue(input.value);
+  else { master[key] = numberValue(input.value); if (key === "budomari") { master.budomariManual = true; master.budomariPreset = false; } }
   master.updatedAt = new Date().toISOString();
   applyMasterToIngredients(master);
   if (["unit", "packUnit", "packContentUnit"].includes(key)) {

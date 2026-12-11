@@ -13,6 +13,7 @@ Website sederhana untuk menghitung Harga Pokok Penjualan (HPP) menu cafe per por
 - Jika satuan dipakai dan isi kemasan tidak sejenis, biaya/porsi menampilkan **Cek satuan** dan tidak ikut dihitung sampai satuannya dibetulkan
 - Kolom **Harga kemasan** di Bahan per porsi dan Master bahan dibuat lebar tanpa spinner panah atas/bawah. Input harga (termasuk Biaya tetap dan harga kompetitor) memakai format rupiah Indonesia dengan titik pemisah ribuan dan koma desimal, misalnya `180.000` dan `12.500,50`; kursor tidak lompat saat mengetik karena baris yang sedang diedit tidak dirender ulang
 - Mode Budomari atau Non-budomari per bahan; Non-budomari adalah default untuk bahan yang seluruhnya terpakai
+- Preset budomari otomatis saat bahan baru/auto-fill/nama bahan berubah: bawang merah/putih 85%, cabai rawit 92%, sereh 45%, telur ditimbang 92% (telur pcs tetap Non-budomari), ayam paha utuh 70%, kentang 80%, wortel 85%, jahe/kunyit 85%, jeruk nipis 45%; bahan kering/saus 100% Non-budomari. Kalau mode/persen diubah manual, preset tidak menimpanya lagi
 - HPP per porsi dihitung dari bahan saja (tanpa biaya lain per porsi dan tanpa cadangan waste)
 - Kolom **Harga jual per porsi** per menu dengan format rupiah titik ribuan; panel hasil menampilkan margin rupiah dan persen bila harga jual diisi
 - Patokan harga worth it: pilihan Hemat, Ideal, dan Premium dari HPP dan target margin, lengkap dengan margin, estimasi laba bersih harian, titik impas, dan posisi terhadap rentang harga kompetitor (opsional, disimpan per menu)
@@ -56,6 +57,8 @@ Kamu juga bisa mengisi harga kompetitor terendah, rata-rata, dan tertinggi untuk
 ## Budomari
 
 Budomari adalah persentase bahan yang benar-benar terpakai setelah dibersihkan, dipotong, atau dimasak. Contohnya, ayam 1 kg yang setelah dibersihkan tersisa 800 gram memiliki budomari 80%. Kalkulator membagi isi kemasan dengan budomari tersebut agar biaya bahan bersih per porsi lebih akurat. Pilih Non-budomari untuk bahan yang seluruhnya terpakai; kolom persentase budomari akan nonaktif dan biaya dihitung normal.
+
+Preset patokan terisi otomatis untuk bahan umum (bawang merah/putih 85%, cabai rawit 92%, sereh/serai 45%, telur ditimbang gram 92%, ayam paha utuh 70%, kentang 80%, wortel 85%, jahe/kunyit 85%, jeruk nipis 45%, lengkuas 80%, tomat 90%, daun bawang 75%, seledri 70%). Bahan kering dan saus seperti garam, gula, tepung, beras, minyak, kecap, dan saus otomatis Non-budomari 100%. Angka ini patokan aman, bukan hasil timbang dapur sendiri. Sekali mode atau persen diubah manual, perubahan itu dipertahankan dan preset tidak menimpanya saat nama bahan diganti. Nilai master bahan yang sudah ada juga tetap menang saat resep terisi otomatis.
 
 
 ## Sinkron ke Google Sheets
